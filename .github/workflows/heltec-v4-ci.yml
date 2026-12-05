@@ -74,8 +74,8 @@ jobs:
           )
 
           for source in "${application_loops[@]}"; do
-            test "$(grep -Ec '^  board\.loop\(\);$' "${source}")" -eq 1
-            test "$(grep -Ec '^  board\.idle\(\);$' "${source}")" -eq 1
+            test "$(grep -Ec '^[[:space:]]*board\.loop\(\);([[:space:]]*(//.*|/\*.*\*/))?[[:space:]]*$' "${source}")" -eq 1
+            test "$(grep -Ec '^[[:space:]]*board\.idle\(\);([[:space:]]*(//.*|/\*.*\*/))?[[:space:]]*$' "${source}")" -eq 1
             test "$(grep -Fc 'meshcoreMountSpiffs()' "${source}")" -eq 1
             if grep -Eq 'SPIFFS\.begin[[:space:]]*\([[:space:]]*true' "${source}"; then
               echo "error: unsafe automatic storage format in ${source}" >&2
