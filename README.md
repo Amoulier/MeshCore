@@ -245,6 +245,8 @@ When synchronizing upstream changes, retain only the shared code required by the
 
 ## Validation details
 
+The MeshCore 1.19.0 integration, retained Heltec V4 changes, firmware builds and hardware results are recorded in the [integration validation report](docs/HELTEC_V4_UPSTREAM_1_19_VALIDATION_2026_12_04.md). The report includes the observed RX counter increments and the limits of the physical tests.
+
 See [`docs/HELTEC_V4_ENERGY_OPTIMIZATION.md`](docs/HELTEC_V4_ENERGY_OPTIMIZATION.md) for the implementation matrix, availability trade-offs and physical qualification requirements.
 
 ## License

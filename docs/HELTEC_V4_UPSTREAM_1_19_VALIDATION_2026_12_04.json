@@ -1,0 +1,274 @@
+{
+  "estado": "actualizacion_de_main_y_firmware_normal_validada_con_observaciones_rx_globales",
+  "fecha_local": "2026-12-04",
+  "zona_horaria": "America/La_Paz",
+  "base_fork": "8fa0f3730ab5f51a3b27c5cf56f8da91982b76b4",
+  "upstream_main": "a2921870ce519bc05db29e1a8aa6d717ba19624c",
+  "merge": "01365c855ccac53228389c48395bfe83bdaa71e1",
+  "correccion_ui_servidores": "5a1225d49f782bc4d3f08be793bd436a3b01d6e8",
+  "arbol_final_fuente": "432f16d3a4cf359db3a268bbf80ae40ef8abd796",
+  "version_oficial": "1.19.0",
+  "version_diagnostico": "v1.19-d01365c8",
+  "version_matriz_normal": "v1.19-h5a1225d",
+  "fuentes_oficiales_verificadas": [
+    {
+      "descripcion": "Commit oficial integrado",
+      "url": "https://github.com/meshcore-dev/MeshCore/commit/a2921870ce519bc05db29e1a8aa6d717ba19624c"
+    },
+    {
+      "descripcion": "Release oficial Companion 1.19.0",
+      "url": "https://github.com/meshcore-dev/MeshCore/releases/tag/companion-v1.19.0"
+    },
+    {
+      "descripcion": "Notas oficiales 1.19.0",
+      "url": "https://blog.meshcore.io/2026/12/03/release-1-19-0"
+    }
+  ],
+  "pruebas_host": {
+    "aprobadas": 262,
+    "total": 262,
+    "log": "host-tests-attempt4.log",
+    "sha256": "1a4d3a67fb0991460231f2d21703e9d04354c276facd842dccd330839d3b0959"
+  },
+  "matriz_normal": {
+    "registro": "normal/build-results.json",
+    "sha256": "758d6f5db0e6fc34464d1af24dde9b71286e88eefd832ff1b2ddefd5a4a50099",
+    "estado": "completa",
+    "resultado_final": true,
+    "entornos": 10,
+    "imagenes": 20,
+    "inventario": [
+      "heltec_v4_solar_repeater",
+      "heltec_v4_expansionkit_repeater",
+      "heltec_v4_repeater_bridge_espnow",
+      "heltec_v4_room_server",
+      "heltec_v4_terminal_chat",
+      "heltec_v4_companion_radio_usb",
+      "heltec_v4_companion_radio_ble",
+      "heltec_v4_companion_radio_wifi",
+      "heltec_v4_sensor",
+      "heltec_v4_kiss_modem"
+    ],
+    "publicada": false,
+    "hardware_accedido": false
+  },
+  "instalacion_normal": {
+    "registro": "new-heltec-install-1796436417050435100.json",
+    "sha256": "5251adb410d0338d99cefd386b595debd494e700b2a304c995f8cd69533570c6",
+    "resultado_final": true,
+    "archivo_verificado": true,
+    "regiones_protegidas_sin_cambios": true,
+    "indicador_arranque_instalador": false,
+    "arranque_comprobado_por_prueba_ble_posterior": true
+  },
+  "canales": {
+    "registro": "channel-sync-attempt-1796436355603045500-00b3e7.json",
+    "sha256": "daba76fed55f7622fb538626c236f60008f204521ae3d4e1cd074db807930621",
+    "ranuras_verificadas": 40,
+    "igualdad": true,
+    "ajustes_referencia_modificados": false,
+    "comparacion": "Nombre hasta terminador y 128 bits visibles; relleno no definido normalizado; posibles bits superiores no observables",
+    "contenido_privado_exportado": false
+  },
+  "emparejamiento_diagnostico": {
+    "registro": "debug-ble-pair-provision-1796435952163225400-276832.json",
+    "sha256": "634814d60e8ae7aa425fede510103dc559e93fd0f10feaff38158a9a47b27d9a",
+    "resultado_final": true,
+    "credencial_temporal_restaurada": true,
+    "restauracion_pendiente": false,
+    "reconexion_sin_emparejar": true
+  },
+  "transporte_muzi": {
+    "registro": "muzi-transport-readonly-36s-1796436072494096300-297d5c.json",
+    "sha256": "9751a13d1ce6b072ddcdea1e375dd155c7062139cd227e5f02027769da451815",
+    "resultado_final": true,
+    "duracion_observada_segundos": 36.045,
+    "intentos_conexion": 1,
+    "uptime_inicial": 288818,
+    "uptime_final": 288848,
+    "ajustes_modificados": false,
+    "transmisiones_solicitadas": false,
+    "alternancia_ble_por_usuario_previa": true
+  },
+  "suenio_usb": {
+    "registro": "usb-sleep-rx-attempt-1796436111162589500-6dd2c1.json",
+    "sha256": "98d939a072c661ac94f2246f0d72b5a9b92416a54cd73c01385ad70f5c35c562",
+    "resultado_global_original": false,
+    "comprobaciones": {
+      "collector_run_matches": true,
+      "exact_32_bitmap": true,
+      "no_duplicate_packets": true,
+      "all_32_commands_accepted": true,
+      "dut_identity_preserved": true,
+      "dut_counters_monotonic": true,
+      "dut_rx_error_delta_zero": false,
+      "dut_uptime_continuous": true,
+      "dut_metadata_preserved": true,
+      "reference_counters_monotonic": true,
+      "reference_rx_error_delta_zero": false,
+      "reference_uptime_continuous": true,
+      "reference_metadata_preserved": true,
+      "dut_successful_sleep_observed": true,
+      "dut_sleep_counters_monotonic": true,
+      "dut_sleep_time_within_elapsed": true,
+      "dut_sleep_error_zero": true,
+      "dut_ble_error_zero": true,
+      "usb_override_expired_with_sleep_disabled": true,
+      "dut_power_policy_preserved": true,
+      "dut_rx_profile_preserved": true,
+      "dut_gps_settings_preserved": true,
+      "dut_receive_minimum_32": true,
+      "reference_transmit_minimum_32": true
+    },
+    "comprobaciones_correctas": 22,
+    "comprobaciones_total": 24,
+    "paquetes_conocidos_recibidos": 32,
+    "paquetes_conocidos_enviados": 32,
+    "duplicados": 0,
+    "entradas_en_suenio": 5283,
+    "milisegundos_dormido": 105939,
+    "usb_recuperado_automaticamente": true,
+    "incrementos_errores_rx_globales": {
+      "dut": 1,
+      "referencia": 1
+    },
+    "restauracion_original_verificada": false,
+    "error_programa_restauracion": "UnboundLocalError",
+    "error_programa_no_atribuible_firmware": true,
+    "registro_original_intacto": true
+  },
+  "restauracion_posterior": {
+    "registro": "sleep-controls-restored-1796436323641105800.json",
+    "sha256": "24a24214ae585b40c2cb0b6befb0153367d418e0b19f96dafd02698616c66e0d",
+    "resultado_final": true,
+    "enlace_registro_original": "usb-sleep-rx-attempt-1796436111162589500-6dd2c1.json",
+    "huella_original": "98d939a072c661ac94f2246f0d72b5a9b92416a54cd73c01385ad70f5c35c562",
+    "referencia_accedida": false
+  },
+  "correccion_programa_suenio": {
+    "archivo": "sleep_usb_rx_diagnostic.py",
+    "sha256": "b2e130d33e604dea1627aca262507dd63ae0e09bfa22231d304437b09e1d44d4",
+    "cambio": "Declarar nonlocal stage, dut en restore",
+    "sintaxis_valida": true,
+    "casos_simulados_correctos": 5,
+    "casos_simulados_total": 5,
+    "prueba_rf_repetida": false
+  },
+  "ble_normal": {
+    "registro": "ble-validation-normal-1796436494779041300-736a11.json",
+    "sha256": "4f4e7e6fc3ca0941b91d60e2c238b3ecc5b0bccc611682be98dcb69cf73354d7",
+    "resultado_global_original": false,
+    "comprobaciones": {
+      "all_16_exact_once_within_5s": true,
+      "no_malformed_test_frames": true,
+      "disconnect_reconnect_without_pairing": true,
+      "dut_counters_monotonic": true,
+      "dut_direct_rx_tx_minimum_8": true,
+      "dut_new_rx_errors_zero": false,
+      "dut_uptime_continuous": true,
+      "dut_metadata_unchanged": true,
+      "dut_radio_matches_reference": true,
+      "reference_counters_monotonic": true,
+      "reference_direct_rx_tx_minimum_8": true,
+      "reference_new_rx_errors_zero": true,
+      "reference_uptime_continuous": true,
+      "reference_metadata_unchanged": true,
+      "reference_radio_matches_reference": true,
+      "dut_tx_rx_policy_unchanged": true,
+      "dut_rx_profile_matches_initial": true
+    },
+    "comprobaciones_correctas": 16,
+    "comprobaciones_total": 17,
+    "paquetes_conocidos_entregados_exactamente_una_vez": 16,
+    "paquetes_conocidos_enviados": 16,
+    "paquetes_por_direccion": 8,
+    "ventana_segundos": 5,
+    "reconexion_sin_emparejar": true,
+    "incrementos_errores_rx_globales": {
+      "dut": 1,
+      "referencia": 0
+    },
+    "suenio_mcu_calificado": false,
+    "ruta_autenticada_calificada": false
+  },
+  "lectura_funcional": {
+    "suenio_usb": "32/32 sin duplicados",
+    "ble_normal": "16/16 exactos y reconexion correcta",
+    "cero_errores_rx_globales_acreditado": false,
+    "causa_incrementos_rx_identificada": false,
+    "paquete_de_prueba_fallido_identificado": false,
+    "atribucion_a_ruido_crc_suenio_fork": null,
+    "corte_total": "PASS; identidad, radio TX/RX, 40 ranuras y vinculo autenticado conservados con arranque PowerOn nuevo"
+  },
+  "corte_total_actual": {
+    "estado": "completado",
+    "registro": "power-cycle-config-readonly-1796436705723331400-92f373.json",
+    "sha256": "0da1305b12cb75ec4f8c468b26af6cbdc85ddf688d0aa4ba17419302cdc67fb8",
+    "resultado_final": true,
+    "corte_fisico_confirmado_por_usuario": true,
+    "desconexion_observada": true,
+    "reconexion_verificada": true,
+    "identidad_sin_cambios": true,
+    "radio_tx_rx_sin_cambios": true,
+    "ranuras_canales_comparadas": 40,
+    "canales_sin_cambios": true,
+    "vinculo_autenticado_preservado": true,
+    "arranque_power_on_nuevo_verificado": true,
+    "causa_reset_power_on": 1,
+    "uptime_previo": 266,
+    "uptime_posterior": 4,
+    "muzi_accedido": false,
+    "puertos_serie_accedidos": false,
+    "ajustes_modificados": false,
+    "ordenes_transmision_radio_enviadas": false,
+    "reset_o_emparejamiento_solicitado": false,
+    "duracion_corte_medida_independientemente": false,
+    "interrupcion_de_escritura_reproducida": false,
+    "integridad_de_todos_los_archivos_internos_calificada": false
+  },
+  "condiciones_fisicas": {
+    "dut_nuevo": true,
+    "alimentacion": "solo_usb",
+    "bateria_conectada": false,
+    "gps_conectado": false,
+    "medidor_corriente_disponible": false,
+    "referencia": "MuziWorks autorizado",
+    "firmware_referencia": "v1.18-sb2-rc1",
+    "firmware_referencia_modificado": false,
+    "radio_referencia_modificada": false,
+    "meshmonitor_excluido": true,
+    "respaldos_creados": false,
+    "contenido_privado_exportado": false
+  },
+  "pendientes": [],
+  "limites": [
+    "Sin prueba en bateria ni descarga completa",
+    "Sin medicion de corriente, autonomia, potencia o sensibilidad",
+    "Sin adquisicion GPS ni UTC reales",
+    "Sin trafico autenticado por canales o contactos calificado",
+    "Sin ensayo controlado de tres nodos ni duracion prolongada",
+    "Roles de servidor, Wi-Fi y ESP-NOW compilados sin prueba fisica especifica",
+    "Interrupcion electrica durante escritura y corrupcion cubiertas por simulacion, no reproducidas en hardware"
+  ],
+  "documento": "HELTEC_V4_UPSTREAM_1_19_VALIDATION_2026_12_04.md",
+  "bluetooth_computador": {
+    "registro": "host-bluetooth-session.json",
+    "sha256": "6eab7873d60f5142aecaab46855c68a6d35e54c5b05acf1782756e59a3cc762b",
+    "estado_original_restaurado": true
+  },
+  "validacion_software": {
+    "resultado": "PASS",
+    "pruebas_host_aprobadas": 262,
+    "pruebas_host_total": 262,
+    "roles_compilados": 10,
+    "imagenes_verificadas": 20
+  },
+  "comprobacion_final_telefono_pantalla": {
+    "estado": "confirmada_por_el_usuario",
+    "resultado_final": true,
+    "tipo": "observacion_manual",
+    "respuesta": "ya",
+    "alcance": "Conexion MeshCore al Heltec nuevo, canales y comprobacion solicitada de pantalla"
+  },
+  "rama_destino": "main"
+}
