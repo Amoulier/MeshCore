@@ -42,6 +42,9 @@ EnvironmentSensorManager sensors;
 #ifdef DISPLAY_CLASS
 DISPLAY_CLASS display(&board.periph_power);
 MomentaryButton user_btn(PIN_USER_BTN, 1000, true);
+#if defined(HELTEC_V4_COMPANION_UI) && HELTEC_V4_COMPANION_UI
+UITask ui_task(&board, &display);
+#endif
 #endif
 
 bool heltecV4SetDisplayEnabled(bool enabled)

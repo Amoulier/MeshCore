@@ -4,7 +4,7 @@
 #include <cstring>
 #include <string>
 
-#include "../../examples/companion_radio/NodePrefs.h"
+#include "../../src/helpers/CompanionNodePrefs.h"
 #include "../../src/helpers/CommonRadioPrefs.cpp"
 
 // Formatting boundary: run the real command parser without Arduino's ltoa.
@@ -217,6 +217,26 @@ TEST(CompanionNodePrefs, WifiCredentialsAndDisabledStateSurviveReboot) {
   EXPECT_TRUE(restored.shouldStartWifi());
 }
 #endif
+
+TEST(CompanionNodePrefs, UpstreamGpsFieldsRoundTripWithoutDiscardingTheExistingCycle) {
+  ReplayStream input("{gps:{en:0,int:0,period:120,ffix:600,cycle:{en:1,acquire:30,rest:90,hold:4}}}");
+  NodePrefs prefs;
+  ASSERT_TRUE(prefs.loadSerial(input));
+  prefs.gps_cycle.normalize();
+  CaptureStream saved;
+  ASSERT_TRUE(prefs.saveSerial(saved));
+  ReplayStream reload(saved.text().c_str());
+  NodePrefs restored;
+  ASSERT_TRUE(restored.loadSerial(reload));
+  EXPECT_EQ(0, restored.gps_enabled);
+  EXPECT_EQ(0U, restored.gps_interval);
+  EXPECT_EQ(120U, restored.gps_period);
+  EXPECT_EQ(600, restored.gps_first_fix);
+  EXPECT_EQ(1, restored.gps_cycle.enabled);
+  EXPECT_EQ(30U, restored.gps_cycle.acquire);
+  EXPECT_EQ(90U, restored.gps_cycle.rest);
+  EXPECT_EQ(4U, restored.gps_cycle.hold);
+}
 
 int main(int argc, char** argv) {
   ::testing::InitGoogleTest(&argc, argv);

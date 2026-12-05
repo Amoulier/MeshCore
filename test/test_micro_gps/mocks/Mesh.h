@@ -11,3 +11,7 @@ public:
   virtual void setCurrentTime(uint32_t epoch) = 0;
 };
 }
+
+#ifndef MESH_DEBUG_PRINTLN
+#define MESH_DEBUG_PRINTLN(...) do {} while (0)
+#endif

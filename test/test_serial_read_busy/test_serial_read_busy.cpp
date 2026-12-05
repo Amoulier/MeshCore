@@ -2,7 +2,7 @@
 #include <deque>
 #include <helpers/ArduinoSerialInterface.h>
 #include <helpers/MultiSerialInterface.h>
-#include <helpers/esp32/SerialWifiInterface.h>
+#include <helpers/wifi/SerialWifiInterface.h>
 
 namespace {
 class ByteStream : public Stream {

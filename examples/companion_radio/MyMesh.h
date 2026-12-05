@@ -7,19 +7,11 @@
 #define FIRMWARE_VER_CODE 14
 
 #ifndef FIRMWARE_BUILD_DATE
-#if defined(HELTEC_V4_COMPANION_LIGHT_SLEEP) && HELTEC_V4_COMPANION_LIGHT_SLEEP
-#define FIRMWARE_BUILD_DATE "23 Oct 2026"
-#else
-#define FIRMWARE_BUILD_DATE "19 Oct 2026"
-#endif
+#define FIRMWARE_BUILD_DATE "3 Dec 2026"
 #endif
 
 #ifndef FIRMWARE_VERSION
-#if defined(HELTEC_V4_COMPANION_LIGHT_SLEEP) && HELTEC_V4_COMPANION_LIGHT_SLEEP
-#define FIRMWARE_VERSION "heltec-v4-sleep-hp"
-#else
-#define FIRMWARE_VERSION "heltec-v4-upstream-2026-10"
-#endif
+#define FIRMWARE_VERSION "v1.19.0"
 #endif
 
 #if defined(NRF52_PLATFORM) || defined(STM32_PLATFORM)
@@ -31,7 +23,7 @@
 #endif
 
 #include "DataStore.h"
-#include "NodePrefs.h"
+#include <helpers/CompanionNodePrefs.h>
 
 #include <RTClib.h>
 #include <helpers/ArduinoHelpers.h>
@@ -76,6 +68,7 @@
 
 #include <helpers/BaseChatMesh.h>
 #include <helpers/TransportKeyStore.h>
+#include <helpers/MeshEventListener.h>
 
 /* -------------------------------------------------------------------------------------- */
 
@@ -97,30 +90,11 @@ struct AdvertPath {
 
 class MyMesh : public BaseChatMesh, public DataStoreHost {
 public:
-  class Listener {
-    public:
-      virtual void onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t txt_type, uint32_t sender_timestamp, const char* text) = 0;
-      virtual void onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails& channel_details, const char* text) = 0;
-      virtual void onQueueSizeChanged(int msgcount) = 0;
-      virtual void onDiscoveredContact(ContactInfo &contact, bool is_new, uint8_t path_len, const uint8_t* path) { }
-      virtual void onControlDataRecv(const mesh::Packet* pkt) { }
-      virtual void onChannelDataRecv(mesh::Packet *pkt, const mesh::GroupChannel &channel, uint16_t data_type,
-                                     const uint8_t *data, size_t data_len) { }
-      virtual void onACKRecv(uint32_t ack_crc) { }
-      virtual uint8_t onUnhandledRequest(const ContactInfo &contact, uint32_t sender_timestamp, const uint8_t *data,
-                                         uint8_t len, uint8_t *reply) { return 0; /* unknown request type */ }
-      virtual bool onUnhandledResponse(const ContactInfo &from, uint32_t tag, const uint8_t* data, uint8_t len) { return false; /* not handled */ }
-      virtual void onTraceRecv(mesh::Packet *pkt, uint32_t tag, uint32_t auth_code, uint8_t flags,
-                               const uint8_t *path_snrs, const uint8_t *path_hashes, uint8_t path_len) { }
-      virtual void onRawDataRecv(mesh::Packet *pkt) { }
-      virtual ~Listener() { }
-  };
-
   MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMeshTables &tables, DataStore& store);
 
   void begin();
   void startInterface(BaseSerialInterface &serial);
-  void setListener(Listener* listener) { _listener = listener; }
+  void setListener(MeshEventListener* listener) { _listener = listener; }
 
   const char *getNodeName();
   NodePrefs *getNodePrefs();
@@ -129,10 +103,14 @@ public:
 
   void loop();
   void handleCmdFrame(size_t len);
-  bool advert();
-  void enterCLIRescue();
 
-  int  getRecentlyHeard(AdvertPath dest[], int max_num);
+  void enterCLIRescue() override;
+  void savePrefs() override {
+    _prefs.node_lat = sensors.node_lat;
+    _prefs.node_lon = sensors.node_lon;
+    _store->savePrefs(_prefs);
+    _prefs.clearDirty();
+  }
 
 protected:
   float getAirtimeBudgetFactor() const override;
@@ -202,16 +180,9 @@ protected:
   }
 
 public:
-  void savePrefs() {
-    _prefs.node_lat = sensors.node_lat;
-    _prefs.node_lon = sensors.node_lon;
-    _store->savePrefs(_prefs);
-    _prefs.clearDirty();
-  }
-
   // GPS administration must not overwrite the owner's saved static position
   // with a fix that happened to arrive while changing an acquisition period.
-  void saveGpsPrefs() {
+  void saveGpsPrefs() override {
     _store->savePrefs(_prefs);
     _prefs.clearDirty();
   }
@@ -220,7 +191,7 @@ public:
   void applyGpsPrefs() {
     _prefs.gps_cycle.normalize();
     _prefs.gps_cycle.apply(sensors);
-    sensors.setSettingValue("gps", _prefs.gps_enabled ? "1" : "0");
+    _prefs.getGpsPrefs()->apply(sensors);
     char interval_str[12];
     snprintf(interval_str, sizeof(interval_str), "%lu", static_cast<unsigned long>(_prefs.gps_interval));
     sensors.setSettingValue("gps_interval", interval_str);
@@ -261,7 +232,7 @@ private:
   uint32_t pending_telemetry, pending_discovery;   // pending _TELEMETRY_REQ
   uint32_t pending_req;   // pending _BINARY_REQ
   BaseSerialInterface *_serial;
-  Listener* _listener;
+  MeshEventListener* _listener;
 
   ContactsIterator _iter;
   uint32_t _iter_filter_since;

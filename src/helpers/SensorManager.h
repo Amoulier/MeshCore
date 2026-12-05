@@ -30,6 +30,12 @@ public:
   virtual bool configureGpsCycle(const gps::GpsDutyCycleConfig&, bool) { return false; }
   virtual void setPowerSavingEnabled(bool) { }
   virtual bool requestGpsSync() { return false; }
+  virtual bool setGpsPeriod(uint32_t seconds) {
+    LocationProvider* provider = getLocationProvider();
+    if (!provider) return false;
+    provider->setGpsPeriod(seconds);
+    return true;
+  }
   virtual void formatGpsCycleDiagnostics(char* out, size_t size) {
     if (size) snprintf(out, size, "Error: GPS cycle unsupported");
   }

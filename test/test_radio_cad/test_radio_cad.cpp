@@ -12,11 +12,13 @@ public:
 class TestWrapper : public RadioLibWrapper {
 public:
   float current_rssi = -100;
+  bool received_crc = true;
   TestWrapper(PhysicalLayer& radio, TestBoard& board) : RadioLibWrapper(radio, board) {}
   bool isReceivingPacket() override { return false; }
   void setParams(float, float, uint8_t, uint8_t) override {}
   float getCurrentRSSI() override { return current_rssi; }
   void seedNearSaturation() { _cad_busy_count = UINT32_MAX - 1; }
+  bool lastRxHadCRC() override { return received_crc; }
 };
 class RadioCad : public ::testing::Test {
 protected:
@@ -75,6 +77,40 @@ TEST_F(RadioCad, CounterSaturatesAndExistingStatsResetStartsANewEpoch) {
   wrapper.setCADEnabled(false);
   EXPECT_FALSE(wrapper.isChannelActive());
   EXPECT_EQ(1U, wrapper.getCadBusyCount()); // Disabled retains history, not a new scan.
+}
+
+TEST_F(RadioCad, PacketWithPayloadCrcIsAcceptedAndReceiveResumes) {
+  physical.packet_length = 8;
+  physical.receivePacket();
+  uint8_t payload[16] = {};
+  EXPECT_EQ(8, wrapper.recvRaw(payload, sizeof(payload)));
+  EXPECT_EQ(0xA5, payload[0]);
+  EXPECT_EQ(1u, wrapper.getPacketsRecv());
+  EXPECT_EQ(0u, wrapper.getPacketsRecvErrors());
+  EXPECT_TRUE(wrapper.isInRecvMode());
+}
+
+TEST_F(RadioCad, PacketWithoutPayloadCrcIsRejectedAndReceiveResumes) {
+  physical.packet_length = 8;
+  wrapper.received_crc = false;
+  physical.receivePacket();
+  uint8_t payload[16] = {};
+  EXPECT_EQ(0, wrapper.recvRaw(payload, sizeof(payload)));
+  EXPECT_EQ(0u, wrapper.getPacketsRecv());
+  EXPECT_EQ(1u, wrapper.getPacketsRecvErrors());
+  EXPECT_TRUE(wrapper.isInRecvMode());
+  EXPECT_EQ(1, physical.starts);
+}
+
+TEST_F(RadioCad, DriverReadErrorIsRejectedAndReceiveResumes) {
+  physical.packet_length = 8;
+  physical.read_result = -7;
+  physical.receivePacket();
+  uint8_t payload[16] = {};
+  EXPECT_EQ(0, wrapper.recvRaw(payload, sizeof(payload)));
+  EXPECT_EQ(0u, wrapper.getPacketsRecv());
+  EXPECT_EQ(1u, wrapper.getPacketsRecvErrors());
+  EXPECT_TRUE(wrapper.isInRecvMode());
 }
 }
 

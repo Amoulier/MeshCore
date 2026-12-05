@@ -171,6 +171,14 @@ public:
     return size;
   }
 
+  static uint8_t readGPS(const uint8_t* buffer, float& latitude, float& longitude, float& altitude) {
+    if (!buffer) return 0;
+    latitude = getFloat(buffer, 3, 10000, true);
+    longitude = getFloat(buffer + 3, 3, 10000, true);
+    altitude = getFloat(buffer + 6, 3, 100, true);
+    return 9;
+  }
+
 };
 
 class LPPReader {

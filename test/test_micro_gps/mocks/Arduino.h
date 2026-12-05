@@ -30,3 +30,14 @@ inline void yield() { delay(1); }
 inline void pinMode(int, int) { ++g_mock_pin_modes; }
 inline void digitalWrite(int pin, uint8_t level) { g_mock_gpio[pin] = level; ++g_mock_gpio_writes; }
 inline int digitalRead(int pin) { return g_mock_gpio[pin]; }
+
+#define INPUT 0
+#define INPUT_PULLUP 2
+class HardwareSerial : public Stream {
+public:
+  unsigned begin_calls = 0, end_calls = 0;
+  void begin(uint32_t) { ++begin_calls; }
+  void end() { ++end_calls; }
+  void setPins(int, int) {}
+  void flush() {}
+};

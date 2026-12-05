@@ -392,14 +392,23 @@ static void query_ina3221(uint8_t ch, uint8_t sub_ch, CayenneLPP& lpp) {
 #endif
 
 #if ENV_INCLUDE_INA219
+static Adafruit_INA219 INA219_ALT((TELEM_INA219_ADDRESS == 0x40) ? 0x41 : 0x40);
 static uint8_t init_ina219(TwoWire* wire, uint8_t) {
-  // INA219 static instance was constructed with the address; begin() uses it.
   return INA219.begin(wire) ? 1 : 0;
 }
+static uint8_t init_ina219_alt(TwoWire* wire, uint8_t) {
+  return INA219_ALT.begin(wire) ? 1 : 0;
+}
+static void query_ina219_value(Adafruit_INA219& sensor, uint8_t channel, CayenneLPP& lpp) {
+  lpp.addVoltage(channel, sensor.getBusVoltage_V());
+  lpp.addCurrent(channel, sensor.getCurrent_mA() / 1000.0f);
+  lpp.addPower(channel, sensor.getPower_mW() / 1000.0f);
+}
 static void query_ina219(uint8_t ch, uint8_t, CayenneLPP& lpp) {
-  lpp.addVoltage(ch, INA219.getBusVoltage_V());
-  lpp.addCurrent(ch, INA219.getCurrent_mA() / 1000.0f);
-  lpp.addPower(ch, INA219.getPower_mW() / 1000.0f);
+  query_ina219_value(INA219, ch, lpp);
+}
+static void query_ina219_alt(uint8_t ch, uint8_t, CayenneLPP& lpp) {
+  query_ina219_value(INA219_ALT, ch, lpp);
 }
 #endif
 
@@ -572,6 +581,7 @@ struct SensorDef {
 };
 
 #define TELEM_BOSCH_ALT_ADDR(addr) ((uint8_t)((addr) == 0x76 ? 0x77 : 0x76))
+#define TELEM_INA219_ALT_ADDR(addr) ((uint8_t)((addr) == 0x40 ? 0x41 : 0x40))
 
 static const SensorDef SENSOR_TABLE[] = {
 #if ENV_INCLUDE_AHTX0
@@ -607,6 +617,7 @@ static const SensorDef SENSOR_TABLE[] = {
 #endif
 #if ENV_INCLUDE_INA219
   { TELEM_INA219_ADDRESS,  "INA219",       init_ina219,   query_ina219   },
+  { TELEM_INA219_ALT_ADDR(TELEM_INA219_ADDRESS), "INA219", init_ina219_alt, query_ina219_alt },
 #endif
 #if ENV_INCLUDE_INA260
   { TELEM_INA260_ADDRESS,  "INA260",       init_ina260,   query_ina260   },
@@ -630,6 +641,7 @@ static const SensorDef SENSOR_TABLE[] = {
 };
 
 #undef TELEM_BOSCH_ALT_ADDR
+#undef TELEM_INA219_ALT_ADDR
 
 static const size_t SENSOR_TABLE_SIZE = (sizeof(SENSOR_TABLE) / sizeof(SENSOR_TABLE[0])) - 1;
 
@@ -762,6 +774,7 @@ bool EnvironmentSensorManager::setSettingValue(const char* name, const char* val
   if (gps_detected && strcmp(name, "gps") == 0) {
     if (strcmp(value, "0") != 0 && strcmp(value, "1") != 0) return false;
     gps_active = value[0] == '1';
+    if (!gps_active) _location->setGpsOn(false);
     reconcileGpsPower();
     return true;
   }
@@ -798,26 +811,38 @@ bool EnvironmentSensorManager::setSettingValue(const char* name, const char* val
 bool EnvironmentSensorManager::configureGpsCycle(const gps::GpsDutyCycleConfig& config, bool enabled) {
   if (!gps_detected || !_gps_cycle.configure(config)) return false;
   _gps_cycle_enabled = enabled;
+  _location->setGpsPeriod(enabled || !_gps_power_saving_allowed ? 0 : _gps_period_seconds);
   reconcileGpsPower();
+  return true;
+}
+
+bool EnvironmentSensorManager::setGpsPeriod(uint32_t seconds) {
+  if (!gps_detected || seconds > 86400) return false;
+  _gps_period_seconds = seconds;
+  _location->setGpsPeriod(_gps_cycle_enabled || !_gps_power_saving_allowed ? 0 : seconds);
   return true;
 }
 
 void EnvironmentSensorManager::setPowerSavingEnabled(bool enabled) {
   _gps_power_saving_allowed = enabled;
+  _location->setGpsPeriod(_gps_cycle_enabled || !enabled ? 0 : _gps_period_seconds);
   reconcileGpsPower();
 }
 
 void EnvironmentSensorManager::cacheGpsFix() {
-  if (!gps_awake || !_location->isValid()) return;
+  if (!_location->hasValidFix() || (_gps_cycle_enabled && !gps_awake)) return;
   node_lat = static_cast<double>(_location->getLatitude()) / 1000000.0;
   node_lon = static_cast<double>(_location->getLongitude()) / 1000000.0;
   node_altitude = static_cast<double>(_location->getAltitude()) / 1000.0;
 }
 
 void EnvironmentSensorManager::reconcileGpsPower() {
+  gps_awake = _location->isEnabled();
   const auto action = _gps_cycle.update(millis(), gps_active,
       _gps_cycle_enabled && _gps_power_saving_allowed, _location->isValid(), _location->getFixSequence());
-  if (action == gps::GpsDutyCyclePolicy::Action::Start) {
+  if (action == gps::GpsDutyCyclePolicy::Action::Start ||
+      (gps_active && (_gps_cycle_enabled || !_gps_power_saving_allowed) &&
+       _gps_cycle.receiverOn() && !gps_awake)) {
     start_gps();
   } else if (action == gps::GpsDutyCyclePolicy::Action::Stop) {
     cacheGpsFix();
@@ -877,8 +902,7 @@ void EnvironmentSensorManager::initBasicGPS() {
 #endif
 
   // Try to detect if GPS is physically connected to determine if we should expose the setting
-  _location->begin();
-  _location->reset();
+  _location->setGpsOn(true);
 
   #ifndef PIN_GPS_EN
     MESH_DEBUG_PRINTLN("No GPS wake/reset pin found for this board. Continuing on...");
@@ -1013,14 +1037,15 @@ void EnvironmentSensorManager::start_gps() {
     return;
   #endif
 
-  Serial1.setPins(PIN_GPS_TX, PIN_GPS_RX);
+  if (!_location->managesUartPower()) {
+    Serial1.setPins(PIN_GPS_TX, PIN_GPS_RX);
 #ifdef GPS_BAUD_RATE
-  Serial1.begin(GPS_BAUD_RATE);
+    Serial1.begin(GPS_BAUD_RATE);
 #else
-  Serial1.begin(9600);
+    Serial1.begin(9600);
 #endif
-  _location->begin();
-  _location->reset();
+  }
+  _location->setGpsOn(true);
   _location->syncTime();
 
 #ifndef PIN_GPS_EN
@@ -1040,7 +1065,7 @@ void EnvironmentSensorManager::stop_gps() {
   #endif
 
   _location->stop();
-  Serial1.end();
+  if (!_location->managesUartPower()) Serial1.end();
 
   #ifndef PIN_GPS_EN
   MESH_DEBUG_PRINTLN("Stop GPS is N/A on this board. Actual GPS state unchanged");
@@ -1053,9 +1078,10 @@ void EnvironmentSensorManager::loop() {
 
   #if ENV_INCLUDE_GPS
   reconcileGpsPower();
-  if (gps_awake) {
+  if (gps_awake || (!_gps_cycle_enabled && (gps_active || _location->isGpsOn()))) {
     _location->loop();
   }
+  gps_awake = _location->isEnabled();
   if (static_cast<int32_t>(static_cast<uint32_t>(millis()) - _next_gps_update) >= 0) {
     cacheGpsFix();
     _next_gps_update = millis() + gps_update_interval_sec * 1000U;

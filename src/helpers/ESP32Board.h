@@ -69,9 +69,11 @@ public:
   virtual void powerOff() override;
   void enterDeepSleep(uint32_t secs);
 
+#ifdef P_LORA_DIO_1
   uint32_t getIRQGpio() override {
     return P_LORA_DIO_1; // default for SX1262
   }
+#endif
 
   void sleep(uint32_t secs) override {
     // Skip if not allowed to sleep.
@@ -81,6 +83,10 @@ public:
     }
 
     const gpio_num_t loraWakeupPin = (gpio_num_t)getIRQGpio();
+    if (loraWakeupPin == GPIO_NUM_NC) {
+      delay(1);
+      return;
+    }
 #ifdef PIN_USER_BTN
     const gpio_num_t buttonWakeupPin = (gpio_num_t)PIN_USER_BTN;
 #endif
@@ -217,8 +223,9 @@ public:
   }
 };
 
-static RTC_NOINIT_ATTR uint32_t _rtc_backup_time;
-static RTC_NOINIT_ATTR uint32_t _rtc_backup_magic;
+// Shared RTC memory is defined once in ESP32Board.cpp.
+extern uint32_t _rtc_backup_time;
+extern uint32_t _rtc_backup_magic;
 #define RTC_BACKUP_MAGIC  0xAA55CC33
 #define RTC_TIME_MIN      1772323200  // 1 Mar 2026
 
@@ -236,7 +243,7 @@ public:
     if (_rtc_backup_magic == RTC_BACKUP_MAGIC && _rtc_backup_time > RTC_TIME_MIN) {
       tv.tv_sec = _rtc_backup_time;
     } else {
-      tv.tv_sec = 1772323200;  // 1 Mar 2026
+      tv.tv_sec = RTC_TIME_MIN;
     }
     tv.tv_usec = 0;
     settimeofday(&tv, NULL);

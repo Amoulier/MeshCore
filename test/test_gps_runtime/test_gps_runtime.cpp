@@ -2,6 +2,7 @@
 #include <helpers/sensors/EnvironmentSensorManager.h>
 #include <Wire.h>
 #include <string>
+#include "../../src/helpers/CommonGpsPrefs.cpp"
 
 // The real provider contract declares this optional hook out of line. This
 // boundary stub is not used by the manager tests; the fake overrides it too.
@@ -14,7 +15,9 @@ class FakeLocation : public LocationProvider {
 public:
   int begins = 0, stops = 0, resets = 0, loops = 0, syncs = 0, probes = 0, sentences = 0;
   bool enabled = false, rail_on = false, valid = false;
-  uint32_t sequence = 0, fix_at = 0;
+  uint32_t sequence = 0, fix_at = 0, period = 0;
+  void setGpsPeriod(uint32_t seconds) override { period = seconds; }
+  uint32_t getGpsPeriod() const override { return period; }
   long latitude = 0, longitude = 0, altitude = 0;
   void begin() override { begins++; enabled = rail_on = true; }
   void stop() override {
@@ -218,6 +221,80 @@ TEST_F(GpsRuntime, DiagnosticsSeparateUserRequestFromAwakeAndDoNotWakeRest) {
   EXPECT_EQ(begins, location.begins); EXPECT_FALSE(location.rail_on);
   EXPECT_LT(text.size(), sizeof(diagnostics));
 }
+}
+
+namespace {
+class SavedGpsPrefs : public CommonGpsPrefs {
+public:
+  bool enabled = false;
+  uint32_t period = 0;
+  void structure() override {}
+  bool isGpsEnabled() const override { return enabled; }
+  void setGpsEnabled(bool value) override { enabled = value; markDirty(); }
+  uint32_t getGpsPeriod() const override { return period; }
+  void setGpsPeriod(uint32_t value) override { period = value; markDirty(); }
+};
+}
+
+TEST_F(GpsRuntime, LocalCycleOwnsPowerTimingWhenUpstreamPeriodIsAlsoConfigured) {
+  configure();
+  ASSERT_TRUE(sensors.setGpsPeriod(60));
+  EXPECT_EQ(0U, location.period);
+  EXPECT_EQ("0", setting("gps"));
+  ASSERT_TRUE(sensors.configureGpsCycle(gps::GpsDutyCycleConfig(5, 2, 0), false));
+  EXPECT_EQ(60U, location.period);
+  EXPECT_EQ("0", setting("gps"));
+  EXPECT_FALSE(sensors.isGpsReceiverOn());
+}
+
+TEST_F(GpsRuntime, UpstreamPeriodRejectsOverflowSignsAndTrailingTextBeforeChangingPower) {
+  SavedGpsPrefs prefs;
+  char reply[160];
+  for (const char* value : {"-1", "+5", " 5", "4294967296", "4294967295d", "1mx", "86401"}) {
+    const std::string command = std::string("gps period ") + value;
+    ASSERT_TRUE(prefs.handleCommand(command.c_str(), sensors, reply));
+    EXPECT_EQ(0, strncmp(reply, "Error", 5));
+    EXPECT_EQ(0U, prefs.period);
+    EXPECT_FALSE(prefs.enabled);
+    EXPECT_FALSE(prefs.isDirty());
+    EXPECT_EQ(0, location.begins);
+  }
+}
+
+TEST_F(GpsRuntime, UpstreamPeriodAcceptsUnitsAndReadbacksDoNotOperateHardware) {
+  SavedGpsPrefs prefs;
+  char reply[160];
+  ASSERT_TRUE(prefs.handleCommand("gps period 2m", sensors, reply));
+  EXPECT_EQ(120U, prefs.period);
+  EXPECT_EQ(120U, location.period);
+  EXPECT_TRUE(prefs.enabled);
+  EXPECT_EQ(1, location.begins);
+  prefs.clearDirty();
+  const int before = location.begins + location.stops + location.resets;
+  ASSERT_TRUE(prefs.handleCommand("gps period", sensors, reply));
+  EXPECT_EQ(before, location.begins + location.stops + location.resets);
+  EXPECT_FALSE(prefs.isDirty());
+}
+
+TEST_F(GpsRuntime, EnablingTheLocalCycleWakesAnUpstreamPeriodicReceiverThatWasResting) {
+  ASSERT_TRUE(sensors.setGpsPeriod(60));
+  ASSERT_TRUE(sensors.setSettingValue("gps", "1"));
+  location.stop(); // The upstream periodic receiver has completed its window.
+  const int begins = location.begins;
+  configure();
+  EXPECT_TRUE(sensors.isGpsReceiverOn());
+  EXPECT_EQ(begins + 1, location.begins);
+  EXPECT_EQ(0U, location.period);
+}
+
+TEST_F(GpsRuntime, GlobalPowerSavingOffAlsoResumesTheUpstreamPeriodicReceiver) {
+  ASSERT_TRUE(sensors.setGpsPeriod(60));
+  ASSERT_TRUE(sensors.setSettingValue("gps", "1"));
+  location.stop();
+  sensors.setPowerSavingEnabled(false);
+  EXPECT_TRUE(sensors.isGpsReceiverOn());
+  EXPECT_EQ(0U, location.period);
+  EXPECT_EQ("1", setting("gps"));
 }
 
 int main(int argc, char** argv) {

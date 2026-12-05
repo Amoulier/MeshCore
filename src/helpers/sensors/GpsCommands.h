@@ -27,6 +27,13 @@ inline bool handleGpsCommand(const char* command, SensorManager& sensors,
     if (reply != nullptr && reply_size > 0) sensors.formatGpsCycleDiagnostics(reply, reply_size);
     return true;
   }
+  // The upstream GPS commands use the same owner-aware manager and persisted profile.
+  const char* const shared_commands[] = {"gps fix", "gps fix_stats", "gps once", "gps period", "gps firstfix",
+                                        "gps guard", "gps fence", "gps ref"};
+  for (const char* name : shared_commands) {
+    const size_t length = strlen(name);
+    if (strncmp(command, name, length) == 0 && (command[length] == 0 || command[length] == ' ')) return false;
+  }
   // These two commands still belong to the caller's existing location policy.
   if (strcmp(command, "gps setloc") == 0 || strcmp(command, "gps advert") == 0 ||
       strncmp(command, "gps advert ", 11) == 0) return false;

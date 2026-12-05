@@ -3,6 +3,11 @@
 #include "MyMesh.h"
 #include <helpers/SafeSpiffs.h>
 
+#if defined(ENABLE_WIFI_INTERFACE) && defined(ENABLE_ESP_MDNS)
+#define HAS_ESP_MDNS
+#include <ESPmDNS.h>
+#endif
+
 // Believe it or not, this std C function is busted on some platforms!
 static uint32_t _atoi(const char* sp) {
   uint32_t n = 0;
@@ -25,6 +30,10 @@ MultiSerialInterface interface_manager;
   #elif defined(NRF52_PLATFORM)
     #include <helpers/nrf52/SerialBLEInterface.h>
     SerialBLEInterface bluetooth_interface;
+  #elif defined(RP2040_PLATFORM)
+    // include rp2040 (Pico W / CYW43) bluetooth interface
+    #include <helpers/rp2040/SerialBLEInterface.h>
+    SerialBLEInterface bluetooth_interface;
   #else
     #error "SerialBLEInterface is not defined for this platform"
   #endif
@@ -41,8 +50,18 @@ MultiSerialInterface interface_manager;
   #ifndef TCP_PORT
     #define TCP_PORT 5000
   #endif
-  #ifdef ESP32
-    #include <helpers/esp32/SerialWifiInterface.h>
+  #ifndef WIFI_RETRY_INTERVAL
+    #if defined(RP2040_PLATFORM)
+      #define WIFI_RETRY_INTERVAL 30000   // each attempt blocks loop(), so retry less often
+    #else
+      #define WIFI_RETRY_INTERVAL 10000   // millis between reconnect attempts
+    #endif
+  #endif
+  #ifndef WIFI_RETRY_TIMEOUT
+    #define WIFI_RETRY_TIMEOUT 5000     // RP2040: cap on how long one join may block loop()
+  #endif
+  #if defined(ESP32) || defined(RP2040_PLATFORM)
+    #include <helpers/wifi/SerialWifiInterface.h>
     SerialWifiInterface wifi_interface;
   #else
     #error "SerialWifiInterface is not defined for this platform"
@@ -92,11 +111,6 @@ MultiSerialInterface interface_manager;
 #endif
 
 /* GLOBAL OBJECTS */
-#ifdef DISPLAY_CLASS
-  #include "UITask.h"
-  UITask ui_task(&board, &interface_manager);
-#endif
-
 StdRNG fast_rng;
 SimpleMeshTables tables;
 MyMesh the_mesh(radio_driver, fast_rng, rtc_clock, tables, store);
@@ -256,7 +270,13 @@ void setup() {
 
 // add bluetooth interface
 #if defined(BLE_PIN_CODE)
-  bluetooth_interface.begin(BLE_NAME_PREFIX, the_mesh.getNodePrefs()->node_name, the_mesh.getBLEPin());
+  char *prefix = BLE_NAME_PREFIX;
+  char *ble_name = the_mesh.getNodePrefs()->node_name;
+  if (the_mesh.getNodePrefs()->ble_name[0]) {
+    prefix = "";
+    ble_name = the_mesh.getNodePrefs()->ble_name;
+  }
+  bluetooth_interface.begin((const char *) prefix, ble_name, the_mesh.getBLEPin());
   interface_manager.addInterface(InterfaceType::Bluetooth, &bluetooth_interface);
 #endif
 
@@ -314,6 +334,38 @@ void setup() {
   interface_manager.addInterface(InterfaceType::Ethernet, &ethernet_interface);
 #endif
 
+#ifdef HAS_ESP_MDNS
+  if (wifi_enabled) {
+    const char* nodeName = the_mesh.getNodeName();
+  
+    // "meshcore_" prefix + sanitized node name, capped at 63 chars (max DNS label length)
+    char mdnsName[64];
+    const size_t prefixLen = snprintf(mdnsName, sizeof(mdnsName), "meshcore_");
+    size_t pos = prefixLen;
+    for (size_t i = 0; nodeName[i] != '\0' && pos < sizeof(mdnsName) - 1; ++i) {
+      const char c = nodeName[i];
+      if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+          (c >= '0' && c <= '9') || c == '-' || c == '_') {
+        mdnsName[pos++] = c;
+      }
+    }
+    mdnsName[pos] = '\0';
+  
+    if (!MDNS.begin(mdnsName)) {
+      WIFI_DEBUG_PRINTLN("mDNS failed to start!");
+    } else {
+      MDNS.addService("meshcore", "tcp", TCP_PORT);
+      MDNS.addServiceTxt("meshcore", "tcp", "node-name", nodeName);
+      MDNS.addServiceTxt("meshcore", "tcp", "firmware-version", FIRMWARE_VERSION);
+      char protocol[12];
+      snprintf(protocol, sizeof(protocol), "%d", (int)FIRMWARE_VER_CODE);
+      MDNS.addServiceTxt("meshcore", "tcp", "protocol-version", (const char*)protocol);
+      MDNS.addServiceTxt("meshcore", "tcp", "build-date", __DATE__);
+      MDNS.addServiceTxt("meshcore", "tcp", "build-time", __TIME__);
+    }
+  }
+#endif
+
 // add hardware serial interface
 #if defined(SERIAL_RX)
   companion_serial.setPins(SERIAL_RX, SERIAL_TX);
@@ -330,18 +382,39 @@ void setup() {
 #endif
 
 #ifdef DISPLAY_CLASS
-  ui_task.begin(disp, &sensors, the_mesh.getNodePrefs());
+  ui_task.begin(disp, &sensors, the_mesh.getNodePrefs(), &interface_manager, &the_mesh, the_mesh.getBLEPin(), FIRMWARE_VERSION, FIRMWARE_BUILD_DATE);
   the_mesh.setListener(&ui_task);
+#ifdef EINK_REFRESH_LOOP
+  if (disp != NULL) disp->setBusyHook(loopDuringDisplayRefresh);
+#endif
 #endif
 
   board.onBootComplete();
 }
 
-void loop() {
+// Work that must keep running even while the UI is blocked (e.g. by an e-ink refresh).
+// Called from loop() and from the display busy hook, so both always run the same set.
+static void loopCore() {
   board.loop();
   the_mesh.loop();
   interface_manager.loop();
   sensors.loop();
+}
+
+#if defined(DISPLAY_CLASS) && defined(EINK_REFRESH_LOOP)
+// Runs from inside the e-ink busy wait, so radio/BLE/sensors keep going during a panel refresh.
+// Must not touch the display: UI listener callbacks only update state and schedule the next frame.
+static void loopDuringDisplayRefresh() {
+  static bool active = false;
+  if (active) return;
+  active = true;
+  loopCore();
+  active = false;
+}
+#endif
+
+void loop() {
+  loopCore();
 #ifdef DISPLAY_CLASS
   ui_task.loop();
 #endif

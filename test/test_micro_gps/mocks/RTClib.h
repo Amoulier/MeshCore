@@ -1,5 +1,7 @@
 #pragma once
 #include <stdint.h>
+#include <string.h>
+#include <stdio.h>
 
 // Calendar boundary fake, NOT a replacement test of Adafruit RTClib. It models
 // DateTime(year,month,day,hour,minute,second), isValid(), and uint32 unixtime().
@@ -15,6 +17,15 @@ class DateTime {
 public:
   DateTime(uint16_t year, uint8_t month, uint8_t day, uint8_t hour, uint8_t minute, uint8_t second)
       : _year(year), _month(month), _day(day), _hour(hour), _minute(minute), _second(second) {}
+  DateTime(const char* date, const char* time) : DateTime(2000, 1, 1, 0, 0, 0) {
+    char month[4] = {};
+    unsigned day = 1, year = 2000, hour = 0, minute = 0, second = 0;
+    sscanf(date, "%3s %u %u", month, &day, &year);
+    sscanf(time, "%u:%u:%u", &hour, &minute, &second);
+    const char* found = strstr("JanFebMarAprMayJunJulAugSepOctNovDec", month);
+    _month = found ? static_cast<uint8_t>((found - "JanFebMarAprMayJunJulAugSepOctNovDec") / 3 + 1) : 1;
+    _year = year; _day = day; _hour = hour; _minute = minute; _second = second;
+  }
   bool isValid() const {
     return _year >= 2000 && _year <= 2099 && _month >= 1 && _month <= 12 &&
            _day >= 1 && _day <= monthDays(_year, _month) && _hour <= 23 && _minute <= 59 && _second <= 59;

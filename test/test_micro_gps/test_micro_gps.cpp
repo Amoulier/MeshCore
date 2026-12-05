@@ -8,7 +8,7 @@ void LocationProvider::sendSentence(const char*) {}
 
 namespace {
 
-class BufferedUart : public Stream {
+class BufferedUart : public HardwareSerial {
   std::string _input;
   size_t _position = 0;
 public:
@@ -193,30 +193,30 @@ TEST_F(MicroGps, GgaWithoutRmcDateNeverSetsTheRtcEvenAfterTheFixHold) {
 TEST_F(MicroGps, ExplicitSyncClearsOldParserDateAndRestartsTheValidFixCounter) {
   start();
   parseAt(1000, rmc());
-  tickAt(2001); tickAt(3002); tickAt(4003);
+  parseAt(2001, rmc()); parseAt(3002, rmc()); parseAt(4003, rmc());
   ASSERT_EQ(1U, clock.updates);
   provider->syncTime();
   EXPECT_FALSE(provider->isValid());
-  EXPECT_EQ(0, provider->getTimestamp());
+  EXPECT_EQ(clock.value, static_cast<uint32_t>(provider->getTimestamp()));
   EXPECT_TRUE(provider->waitingTimeSync());
-  EXPECT_EQ(1U, provider->getFixSequence());
+  EXPECT_EQ(4U, provider->getFixSequence());
   parseAt(5004, rmc());
   EXPECT_EQ(1U, clock.updates);
-  tickAt(6005); tickAt(7006);
+  parseAt(6005, rmc()); parseAt(7006, rmc());
   EXPECT_EQ(1U, clock.updates);
-  tickAt(8007);
+  parseAt(8007, rmc());
   EXPECT_EQ(2U, clock.updates);
 }
 
 TEST_F(MicroGps, InvalidCalendarDoesNotSetTheClockAndAValidFutureDateHasNo2030Cutoff) {
   start();
   parseAt(1000, rmc("310226"));
-  tickAt(2001); tickAt(3002); tickAt(4003);
+  parseAt(2001, rmc("310226")); parseAt(3002, rmc("310226")); parseAt(4003, rmc("310226"));
   EXPECT_EQ(0, provider->getTimestamp());
   EXPECT_EQ(0U, clock.updates);
   provider->syncTime();
   parseAt(5004, rmc("010131"));
-  tickAt(6005); tickAt(7006); tickAt(8007);
+  parseAt(6005, rmc("010131")); parseAt(7006, rmc("010131")); parseAt(8007, rmc("010131"));
   ASSERT_EQ(1U, clock.updates);
   EXPECT_EQ(1924992000U, clock.value); // 2031-01-01T00:00:00Z
 }
@@ -224,7 +224,7 @@ TEST_F(MicroGps, InvalidCalendarDoesNotSetTheClockAndAValidFutureDateHasNo2030Cu
 TEST_F(MicroGps, EpochAboveSigned32BitRangeReachesTheUnsignedRtcInterface) {
   start();
   parseAt(1000, rmc("010140"));
-  tickAt(2001); tickAt(3002); tickAt(4003);
+  parseAt(2001, rmc("010140")); parseAt(3002, rmc("010140")); parseAt(4003, rmc("010140"));
   ASSERT_EQ(1U, clock.updates);
   EXPECT_EQ(2208988800U, clock.value); // 2040-01-01T00:00:00Z
   EXPECT_EQ(2208988800U, static_cast<uint32_t>(provider->getTimestamp()));
@@ -242,8 +242,26 @@ TEST_F(MicroGps, RtcServiceDeadlineCrossesMillisRolloverWithExplicit32BitArithme
   tickAt(0x80000000U);
   tickAt(0xc0000000U);
   parseAt(begin, rmc());
-  tickAt(begin + 1001); tickAt(begin + 2002); tickAt(begin + 3003);
+  parseAt(begin + 1001, rmc()); parseAt(begin + 2002, rmc()); parseAt(begin + 3003, rmc());
   EXPECT_EQ(1U, clock.updates);
+}
+
+TEST_F(MicroGps, StaleSentenceCannotSetTheClockFromRepeatedIdlePolls) {
+  start();
+  parseAt(1000, rmc());
+  tickAt(2001); tickAt(3002); tickAt(4003); tickAt(5004);
+  EXPECT_EQ(0U, clock.updates);
+  EXPECT_TRUE(provider->waitingTimeSync());
+}
+
+TEST_F(MicroGps, ExplicitSyncRequiresANewDateInsteadOfTheSavedFixTimestamp) {
+  start();
+  for (uint32_t now : {1000U, 2001U, 3002U, 4003U}) parseAt(now, rmc());
+  ASSERT_EQ(1U, clock.updates);
+  provider->syncTime();
+  for (uint32_t now : {5004U, 6005U, 7006U, 8007U, 9008U}) parseAt(now, gga());
+  EXPECT_EQ(1U, clock.updates);
+  EXPECT_TRUE(provider->waitingTimeSync());
 }
 
 } // namespace

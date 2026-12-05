@@ -28,6 +28,7 @@ protected:
   LocationProvider* _location;
   gps::GpsDutyCyclePolicy _gps_cycle;
   bool _gps_cycle_enabled = false;
+  uint32_t _gps_period_seconds = 0;
   bool _gps_power_saving_allowed = true;
   uint32_t _next_gps_update = 0;
   void reconcileGpsPower();
@@ -46,10 +47,11 @@ public:
   EnvironmentSensorManager(LocationProvider &location): _location(&location){};
   LocationProvider* getLocationProvider() { return _location; }
   bool isGPSDetected() const override { return gps_detected; }
-  bool isGpsReceiverOn() const override { return gps_awake; }
+  bool isGpsReceiverOn() const override { return _location->isEnabled(); }
   bool configureGpsCycle(const gps::GpsDutyCycleConfig& config, bool enabled) override;
   void setPowerSavingEnabled(bool enabled) override;
   bool requestGpsSync() override;
+  bool setGpsPeriod(uint32_t seconds) override;
   void formatGpsCycleDiagnostics(char* out, size_t size) override;
   #else
   EnvironmentSensorManager(){};
