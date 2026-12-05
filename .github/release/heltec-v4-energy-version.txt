@@ -1,1 +1,1 @@
-heltec-v4-energy-v1.2.0
+heltec-v4-energy-v1.3.0

@@ -1,6 +1,6 @@
-# MeshCore Heltec V4 — stable v1.2.0
+# MeshCore Heltec V4 — stable v1.3.0
 
-Guide date: 11 November 2026.
+Guide date: 4 December 2026.
 
 These images target the Heltec WiFi LoRa 32 V4 OLED family. Select the role
 that matches the node's intended use. TFT and R8 targets are not included.
@@ -116,17 +116,31 @@ your other nodes after the change.
 
 ## Transmit-power policy and validation limits
 
-Companion BLE and Solar Repeater select the nominal 28 dBm FEM policy on
-the tested high-power V4.3/KCT8103L board, with 21 dBm SX1262 input. Other
-roles retain their existing estimated 22 dBm ceiling. These are FEM mapping
-estimates; the release does not include a conducted RF power measurement.
-RX profiles change receive gain independently of this TX policy.
+Companion BLE and Solar Repeater retain the nominal 28 dBm FEM policy for
+supported high-power GC1109/KCT8103L boards. Other roles retain their existing
+estimated 22 dBm ceiling. These are FEM mapping estimates; the release does
+not include a conducted RF power measurement. RX profiles change receive
+gain independently of this TX policy.
 
-The functional audit and its retained first 9/10 battery observation are
-documented in the release notes. Later 32/32 USB and battery samples passed;
-they do not establish a cause for that earlier miss or guarantee loss-free
-operation. Physical bench results belong to the documented validation builds;
-the newly compiled stable release images have not themselves been flashed
-and physically tested. Current draw, full battery autonomy, sensitivity/range,
-three-node field routing, a real solar charging cycle, physical low-battery recovery
-and a 48–72-hour stability run were not qualified by those bench tests.
+The MeshCore 1.19.0 integration passed 262 host software tests and compilation
+of all ten roles. Companion BLE received 32/32 known RAW packets during a
+diagnostic MCU sleep window and 16/16 with the normal validation image, with
+no duplicate test packets. A complete power interruption preserved the
+observed identity, radio, channel fields and authenticated BLE bond; the user
+also confirmed the phone connection and display.
+
+The strict aggregate RF records remain FAIL because global RX error counters
+increased by one in both nodes during the sleep sample and by one in the
+Heltec during the normal sample. The responsible frame and cause were not
+identified. See the release notes and integration
+report for the original results and qualification limits.
+
+These physical results belong to the documented validation builds. The
+release-tagged binaries are rebuilt from the tagged source and have not
+themselves been newly flashed for these tests. The current Heltec had USB
+power only, no battery or GPS, and no current meter was available. Current
+draw, battery autonomy, real GPS/UTC acquisition, RF power, sensitivity/range,
+encrypted LoRa messages, controlled three-node routing, solar charging,
+physical low-battery recovery and prolonged stability were not qualified in
+this stage. The normal image's battery sleep policy and the other roles'
+physical functions require their applicable hardware tests.
