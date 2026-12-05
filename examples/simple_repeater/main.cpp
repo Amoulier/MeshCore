@@ -4,6 +4,11 @@
 #include "MyMesh.h"
 #include <helpers/SafeSpiffs.h>
 
+#ifdef DISPLAY_CLASS
+  #include "UITask.h"
+  static UITask ui_task(board, display);
+#endif
+
 #if defined(HELTEC_V4_SOLAR_PROFILE) && HELTEC_V4_SOLAR_PROFILE && ARDUINO_USB_MODE == 1 && ARDUINO_USB_CDC_ON_BOOT
   #include <hal/usb_serial_jtag_ll.h>
 #endif
@@ -123,7 +128,7 @@ void setup() {
   the_mesh.begin(fs);
 
 #ifdef DISPLAY_CLASS
-  ui_task.begin(the_mesh.getNodePrefs(), FIRMWARE_BUILD_DATE, FIRMWARE_VERSION, "< Repeater >");
+  ui_task.begin(the_mesh.getNodePrefs(), FIRMWARE_BUILD_DATE, FIRMWARE_VERSION);
 #endif
 
 #ifdef ETHERNET_ENABLED
