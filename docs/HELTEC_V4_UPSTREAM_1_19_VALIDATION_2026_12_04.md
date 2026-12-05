@@ -119,7 +119,7 @@ Con el firmware normal se comprobaron ocho paquetes sintéticos por dirección, 
 
 El registro normal mantiene **FAIL** porque una sola comprobación de sus 17 resultó falsa: `dut_new_rx_errors_zero`. El contador global de errores RX del Heltec aumentó uno; el de Muzi no aumentó durante esta ejecución. Las otras 16 comprobaciones aprobaron. La recepción exacta de las sondas conocidas y la reconexión funcional están acreditadas; la condición global de cero errores RX no lo está.
 
-En ninguna de las dos campañas se identificó un paquete de prueba perdido o duplicado. Tampoco se identificó la trama concreta que incrementó los contadores globales. Por tanto, no se atribuye ese incremento a ruido, CRC, sueño, al fork ni a una causa específica. Los ensayos emplean tráfico sintético RAW: no califican mensajes autenticados, alcance o sensibilidad del receptor.
+En ninguna de las dos campañas se identificó un paquete de prueba perdido o duplicado. Tampoco se identificó la trama concreta que incrementó los contadores globales. Por tanto, no se atribuye ese incremento a ruido, CRC, sueño, al fork ni a una causa específica. Los ensayos RF emplean tráfico sintético RAW: no califican mensajes LoRa cifrados, alcance o sensibilidad del receptor.
 
 ### Corte total de alimentación
 
@@ -130,6 +130,16 @@ La comprobación posterior conservó la identidad, los parámetros de radio y po
 La duración del corte físico no se midió de forma independiente. Este ciclo acredita arranque y conservación de los campos lógicos observados después de un corte en reposo. No acredita la integridad de todos los archivos internos ni reproduce una interrupción durante una escritura o una corrupción SPIFFS. Los escenarios de fallo de montaje y escritura siguen cubiertos por simulación y revisión de código.
 
 La sesión Bluetooth del computador también figura restaurada al estado original en `host-bluetooth-session.json`. El usuario confirmó la comprobación solicitada de conexión al teléfono, canales y pantalla. Es una observación manual, adicional a las comprobaciones instrumentadas.
+
+## Auditoría final del mantenimiento periódico y CI
+
+La comprobación final detectó una segunda llamada a `board.loop()` incorporada por la combinación de cambios locales y oficiales en Repeater, Room, Sensor y KISS. La corrección `13b9a674f5227edc52bee89e4b1b19f694de74d9` conserva la primera llamada y elimina la duplicada. El auditor de CI ahora cuenta también las llamadas con comentarios finales. Su bloque completo se ejecutó localmente con Git Bash: los seis puntos de entrada mantienen una llamada a mantenimiento, una a reposo y un montaje seguro. La regresión detecta las cuatro duplicaciones anteriores.
+
+Tras esa corrección se recompilaron las seis variantes afectadas: Solar, ExpansionKit, Bridge ESP-NOW, Room, Sensor y KISS. Las seis aprobaron; sus doce imágenes adicionales verifican cabeceras ESP32-S3, checksum, digest, particiones, aplicación exacta en `0x10000`, tamaños y ausencia de hooks de diagnóstico y PM experimental. La versión de esta revalidación es `v1.19-h13b9a67`. Las veinte imágenes de la matriz inicial se conservaron intactas como evidencia histórica.
+
+Los tres Companion y Terminal conservan exactamente sus fuentes de firmware respecto de `5a1225d4`; por eso las comprobaciones del BLE instalado `v1.19-h5a1225d` siguen correspondiendo a su código. La revisión estática de 619 includes en 153 archivos retenidos tampoco encontró discrepancias de mayúsculas en rutas locales.
+
+GitHub rechazó el inicio de `heltec-v4-ci.yml` con HTTP 422: Actions está desactivado en `Amoulier/MeshCore`. No se cambió esa configuración. La validación descrita es local en Windows, incluido el bloque de auditoría ejecutado con Git Bash; no se declara una ejecución Linux ni un CI remoto aprobado.
 
 ## Evidencia local
 
@@ -146,6 +156,8 @@ La sesión Bluetooth del computador también figura restaurada al estado origina
 | `ble-validation-normal-1796436494779041300-736a11.json` | FAIL global conservado; 16/16 exactos y reconexión correctos, error RX global nuevo en DUT. SHA256 `4f4e7e6fc3ca0941b91d60e2c238b3ecc5b0bccc611682be98dcb69cf73354d7` |
 | `power-cycle-config-readonly-1796436705723331400-92f373.json` | PASS de corte completo, arranque nuevo y conservación lógica observada. SHA256 `0da1305b12cb75ec4f8c468b26af6cbdc85ddf688d0aa4ba17419302cdc67fb8` |
 | `host-bluetooth-session.json` | Sesión del computador restaurada. SHA256 `6eab7873d60f5142aecaab46855c68a6d35e54c5b05acf1782756e59a3cc762b` |
+| `postfix-loop-audit/build-results.json` | PASS, seis variantes recompiladas y doce imágenes posteriores al ajuste. SHA256 `476e13ba0e93241cc9757bca64d9fa60b95912b23330c2d3841fb70d4a8cee28` |
+| `github-ci-unavailable-13b9a67.json` | Ejecución remota rechazada por Actions desactivado; alternativa local completada. SHA256 `24da189e3a452057fd40966102d4d2d53ee106a7f0b1cf06b8278abf99e52953` |
 
 ## Resultado y límites de la validación
 

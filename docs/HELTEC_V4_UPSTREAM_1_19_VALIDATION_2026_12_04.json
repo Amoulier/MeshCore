@@ -6,7 +6,6 @@
   "upstream_main": "a2921870ce519bc05db29e1a8aa6d717ba19624c",
   "merge": "01365c855ccac53228389c48395bfe83bdaa71e1",
   "correccion_ui_servidores": "5a1225d49f782bc4d3f08be793bd436a3b01d6e8",
-  "arbol_final_fuente": "432f16d3a4cf359db3a268bbf80ae40ef8abd796",
   "version_oficial": "1.19.0",
   "version_diagnostico": "v1.19-d01365c8",
   "version_matriz_normal": "v1.19-h5a1225d",
@@ -245,7 +244,7 @@
     "Sin prueba en bateria ni descarga completa",
     "Sin medicion de corriente, autonomia, potencia o sensibilidad",
     "Sin adquisicion GPS ni UTC reales",
-    "Sin trafico autenticado por canales o contactos calificado",
+    "Sin ensayo de mensajes LoRa cifrados de canales o contactos; sondas RF RAW",
     "Sin ensayo controlado de tres nodos ni duracion prolongada",
     "Roles de servidor, Wi-Fi y ESP-NOW compilados sin prueba fisica especifica",
     "Interrupcion electrica durante escritura y corrupcion cubiertas por simulacion, no reproducidas en hardware"
@@ -261,7 +260,9 @@
     "pruebas_host_aprobadas": 262,
     "pruebas_host_total": 262,
     "roles_compilados": 10,
-    "imagenes_verificadas": 20
+    "imagenes_verificadas": 20,
+    "variantes_recompiladas_tras_ajuste": 6,
+    "imagenes_adicionales_verificadas": 12
   },
   "comprobacion_final_telefono_pantalla": {
     "estado": "confirmada_por_el_usuario",
@@ -270,5 +271,31 @@
     "respuesta": "ya",
     "alcance": "Conexion MeshCore al Heltec nuevo, canales y comprobacion solicitada de pantalla"
   },
-  "rama_destino": "main"
+  "rama_destino": "main",
+  "arbol_fuente_matriz_inicial": "432f16d3a4cf359db3a268bbf80ae40ef8abd796",
+  "revalidacion_mantenimiento_periodico": {
+    "source_sha": "13b9a674f5227edc52bee89e4b1b19f694de74d9",
+    "source_tree": "f5a71ef5be7e28d02b6cc9ce3d7f7675d3efd18e",
+    "version": "v1.19-h13b9a67",
+    "registro": "postfix-loop-audit/build-results.json",
+    "sha256": "476e13ba0e93241cc9757bca64d9fa60b95912b23330c2d3841fb70d4a8cee28",
+    "resultado_final": true,
+    "variantes": 6,
+    "imagenes": 12,
+    "matriz_inicial_preservada": true,
+    "fuentes_companion_y_terminal_sin_cambios": true,
+    "scope_audit_local_correcto": true,
+    "includes_locales_revisados": 619,
+    "archivos_revisados": 153,
+    "discrepancias_case_detectadas": 0
+  },
+  "ci_remoto": {
+    "resultado": "no_ejecutado",
+    "http_status": 422,
+    "motivo": "GitHub Actions desactivado en Amoulier/MeshCore",
+    "configuracion_github_modificada": false,
+    "ejecucion_linux_acreditada": false,
+    "registro": "github-ci-unavailable-13b9a67.json",
+    "sha256": "24da189e3a452057fd40966102d4d2d53ee106a7f0b1cf06b8278abf99e52953"
+  }
 }
