@@ -13,8 +13,14 @@ VolatileRTCClock fallback_clock;
 AutoDiscoverRTCClock rtc_clock(fallback_clock);
 #if ENV_INCLUDE_GPS
   #include <helpers/sensors/MicroNMEALocationProvider.h>
-  MicroNMEALocationProvider nmea = MicroNMEALocationProvider(Serial1, &rtc_clock);
-  MuziBaseSensorManager sensors = MuziBaseSensorManager(nmea);
+#ifdef MUZI_BASE_SUPERIO
+#include "SuperbaseGpsDriver.h"
+SuperbaseGpsDriver gps_driver(Serial1);
+#else
+NmeaGpsDriver gps_driver(Serial1);
+#endif
+MicroNMEALocationProvider nmea(gps_driver, &rtc_clock);
+MuziBaseSensorManager sensors = MuziBaseSensorManager(nmea);
 #else
   MuziBaseSensorManager sensors;
 #endif
@@ -41,8 +47,8 @@ bool MuziBaseSensorManager::begin() {
   bool ok = EnvironmentSensorManager::begin();
 #if ENV_INCLUDE_GPS
   pinMode(PIN_GPS_SWITCH, INPUT);
-  _last_gps_sw = digitalRead(PIN_GPS_SWITCH);   // initial gps state from the switch
-  if (gps_active) stop_gps();
+  _last_gps_sw = digitalRead(PIN_GPS_SWITCH); // initial gps state from the switch
+  if (_location->isGpsOn()) stop_gps();
 #ifdef MUZI_BASE_SUPERIO
   // SuperBase GPS is controlled exclusively by the physical mode switch.
   // A legacy saved software preference must not prevent a Mode 2 startup.
@@ -72,16 +78,29 @@ void MuziBaseSensorManager::loop() {
 #else
       bool enabled = sw == HIGH && _software_gps_enabled;
 #endif
-      if (enabled && !gps_active) start_gps();
-      if (!enabled && gps_active) stop_gps();
+      if (enabled && !_location->isGpsOn()) start_gps();
+      if (!enabled && _location->isGpsOn()) stop_gps();
     }
+  }
+#endif
+#if ENV_INCLUDE_GPS
+  const bool gps_on = _location->isActive();
+  if (gps_on && !_gps_was_active) {
+    _gps_cfg_at = millis();
+    _gps_config_pending = true;
+  }
+  if (!gps_on) _gps_config_pending = false;
+  _gps_was_active = gps_on;
+  if (gps_on && _gps_config_pending && uint32_t(millis() - _gps_cfg_at) >= 1000) {
+    _gps_config_pending = false;
+    _location->sendSentence("$PCAS03,1,0,0,0,1,0,0,0,0,0,,,0,0");
   }
 #endif
   EnvironmentSensorManager::loop();
 }
 
 #if ENV_INCLUDE_GPS
-bool MuziBaseSensorManager::setSettingValue(const char* name, const char* value) {
+bool MuziBaseSensorManager::setSettingValue(const char *name, const char *value) {
   if (strcmp(name, "gps") != 0) return EnvironmentSensorManager::setSettingValue(name, value);
 #ifdef MUZI_BASE_SUPERIO
   // Report the switch state through getSettingValue(), but do not allow
@@ -90,8 +109,8 @@ bool MuziBaseSensorManager::setSettingValue(const char* name, const char* value)
 #else
   _software_gps_enabled = strcmp(value, "1") == 0;
   bool enabled = _software_gps_enabled && digitalRead(PIN_GPS_SWITCH) == HIGH;
-  if (enabled && !gps_active) start_gps();
-  if (!enabled && gps_active) stop_gps();
+  if (enabled && !_location->isGpsOn()) start_gps();
+  if (!enabled && _location->isGpsOn()) stop_gps();
   return true;
 #endif
 }
@@ -112,6 +131,7 @@ bool MuziBaseSensorManager::setSettingValue(const char* name, const char* value)
   MomentaryButton joystick_right(JOYSTICK_RIGHT, 1000, true, false, false);
   MomentaryButton back_btn(PIN_BACK_BTN, 1000, true, false, true);
 #endif
+  UITask ui_task(&board, &display);
 #endif
 
 #if defined(USE_LR1121)

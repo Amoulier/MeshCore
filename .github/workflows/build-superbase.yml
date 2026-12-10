@@ -3,7 +3,7 @@ name: Build SuperBase Companion BLE
 on:
   workflow_dispatch:
   push:
-    branches: [release/superbase-v1.18-sb2-rc1]
+    branches: [feature/superbase-companion-ble, 'Amoulier/superbase-upstream-*']
 
 permissions:
   contents: read
@@ -16,6 +16,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Test upstream protocol and SuperBase preference compatibility
+        run: pio test -e native -e native_kiss_modem -e native_superbase
       - name: Test production helpers and recovery paths
         run: python test/superbase/run.py --sanitize
 
@@ -29,23 +33,22 @@ jobs:
       - uses: ./.github/actions/setup-build-environment
       - name: Build production SuperBase Companion BLE
         env:
-          FIRMWARE_VERSION: v1.18-sb2-rc1
+          FIRMWARE_VERSION: v1.19.0-sb1
           DISABLE_DEBUG: '1'
         run: bash build.sh build-firmware muzi_base_uno_superIO_companion_radio_ble
-      - name: Prepare named candidate assets
+      - name: Prepare versioned firmware assets
         run: |
           mkdir -p candidate
-          cp .pio/build/muzi_base_uno_superIO_companion_radio_ble/firmware.uf2 candidate/MeshCore-Muzi-Works-SuperBase-Companion-BLE-v1.18-sb2-rc1.uf2
-          cp .pio/build/muzi_base_uno_superIO_companion_radio_ble/firmware.zip candidate/MeshCore-Muzi-Works-SuperBase-Companion-BLE-v1.18-sb2-rc1-dfu.zip
-          cp docs/superbase-rc1-validation.md candidate/VALIDACION.md
+          cp .pio/build/muzi_base_uno_superIO_companion_radio_ble/firmware.uf2 candidate/MeshCore-Muzi-Works-SuperBase-Companion-BLE-v1.19.0-sb1.uf2
+          cp .pio/build/muzi_base_uno_superIO_companion_radio_ble/firmware.zip candidate/MeshCore-Muzi-Works-SuperBase-Companion-BLE-v1.19.0-sb1-dfu.zip
           cp src/helpers/ui/emoji/LICENSE.txt candidate/LICENSE-OpenMoji.txt
       - name: Audit application payload and reserved bootloader RAM
         run: >-
           python bin/audit-superbase-package.py
-          candidate/MeshCore-Muzi-Works-SuperBase-Companion-BLE-v1.18-sb2-rc1.uf2
-          candidate/MeshCore-Muzi-Works-SuperBase-Companion-BLE-v1.18-sb2-rc1-dfu.zip
+          candidate/MeshCore-Muzi-Works-SuperBase-Companion-BLE-v1.19.0-sb1.uf2
+          candidate/MeshCore-Muzi-Works-SuperBase-Companion-BLE-v1.19.0-sb1-dfu.zip
           --elf .pio/build/muzi_base_uno_superIO_companion_radio_ble/firmware.elf
-          --version v1.18-sb2-rc1 --manufacturer 'Muzi Works SuperBase' --report candidate/VALIDATION.json
+          --version v1.19.0-sb1 --manufacturer 'Muzi Works SuperBase' --report candidate/VALIDATION.json
       - name: Record source, production profile and checksums
         run: |
           python - <<'PY'
@@ -58,10 +61,10 @@ jobs:
           assert b'SBDFU auth' not in binary
           config = Path('variants/muzi_base/platformio.ini').read_text()
           assert 'SUPERBASE_USB_DIAGNOSTICS' not in config and 'SUPERBASE_DEBUG' not in config
-          record = {'version':'v1.18-sb2-rc1', 'source_commit':os.environ['GITHUB_SHA'],
+          record = {'version':'v1.19.0-sb1', 'source_commit':os.environ['GITHUB_SHA'],
                     'profile':'muzi_base_uno_superIO_companion_radio_ble',
                     'build_type':'release', 'debug_firmware':False, 'usb_companion_diagnostics':False,
-                    'physical_rc1_validation':'pending; see VALIDACION.md',
+                    'physical_validation':'not performed for this build',
                     'workflow_run':os.environ['GITHUB_SERVER_URL']+'/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/'+os.environ['GITHUB_RUN_ID']}
           (folder/'BUILD.json').write_text(json.dumps(record,indent=2)+'\n')
           files = sorted(p for p in folder.iterdir() if p.is_file() and p.name != 'SHA256SUMS.txt')
@@ -69,6 +72,6 @@ jobs:
           PY
       - uses: actions/upload-artifact@v7
         with:
-          name: superbase-rc1-${{ github.sha }}
+          name: superbase-${{ github.sha }}
           path: candidate/
           if-no-files-found: error

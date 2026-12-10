@@ -1,5 +1,23 @@
 # Muzi Works SuperBase: MeshCore Companion Bluetooth
 
+## Actualización de MeshCore 1.19.0
+
+Esta rama incorpora `meshcore-dev/MeshCore/main` hasta
+`0ec90837` y se identifica como **v1.19.0-sb1**. Conserva Bluetooth/BAS,
+DFU con vínculo, buzzer selectivo, controles, LEDs, emojis y el GPS gobernado
+por el interruptor físico. Adapta esas funciones a la interfaz compartida y
+al nuevo controlador GPS oficial, incluidos sus pines UART y la recuperación
+de las sentencias NMEA tras encender el receptor.
+
+Las comprobaciones físicas descritas más abajo corresponden exclusivamente
+a la entrega anterior **v1.18-sb2-rc1**. No validan esta nueva compilación.
+Las pruebas y los paquetes de esta rama se verifican mediante
+**Build SuperBase Companion BLE**; no se instala firmware ni se publica una
+release automáticamente.
+
+## Entrega anterior: v1.18-sb2-rc1
+
+
 Candidata **v1.18-sb2-rc1** para **Muzi Works SuperBase con Base Uno
 (nRF52840 + SX1262) y Super IO**, conectada al móvil mediante MeshCore Bluetooth.
 **Candidata RC1 con validación funcional completada; no se presenta como una
@@ -166,7 +184,7 @@ No se reemplaza el archivo ensayado por una recompilación con otros bytes.
 El soporte de hardware procede de MeshCore oficial, base
 `81dbae592ffad40b4212bc0b37e82b38da08f4bc`. Los iconos de LEDs/Buzzer derivan de
 Google Material Icons 3.0.1, Apache 2.0; el
-[README del artwork](examples/companion_radio/ui-new/icons/material/README.md)
+[README del artwork](src/helpers/ui/companion-new/material/README.md)
 conserva SVG, atribución y modificaciones. La
 [atribución OpenMoji](src/helpers/ui/emoji/README.md) y su licencia CC BY-SA 4.0
 acompañan los emojis. Las imágenes debug, trazas y datos del nodo quedan fuera

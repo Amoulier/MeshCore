@@ -77,7 +77,7 @@ gps_methods = unique_section(
 gps_initialization = unique_section(
     (root / "src/helpers/sensors/EnvironmentSensorManager.cpp").read_text(encoding="utf-8"),
     "void EnvironmentSensorManager::initBasicGPS() {",
-    "\n// gps code for rak might be moved to MicroNMEALoactionProvider")
+    "\n#endif // ENV_INCLUDE_GPS\n\n#if ENV_INCLUDE_GPS || defined(ENV_INCLUDE_BME680_BSEC)")
 gps_production = gps_declaration + "\n" + gps_methods + "\n" + gps_initialization
 
 with tempfile.TemporaryDirectory(prefix="superbase-tests-") as output:
@@ -91,6 +91,9 @@ with tempfile.TemporaryDirectory(prefix="superbase-tests-") as output:
         subprocess.run([*gps_flags, "-I" + output, "test/superbase/gps_switch.cpp",
                         "-o", str(executable)], cwd=root, check=True)
         subprocess.run([str(executable)], check=True)
+    executable = Path(output) / "nmea-driver.exe"
+    subprocess.run([*common, "test/superbase/nmea_driver.cpp", "-o", str(executable)], cwd=root, check=True)
+    subprocess.run([str(executable)], check=True)
     (Path(output) / "patched-bonding.inc").write_text(patched_bonding)
     executable = Path(output) / "bonding-storage.exe"
     subprocess.run([*common, "-Itest/superbase/bonding_mocks", "-I" + output,
