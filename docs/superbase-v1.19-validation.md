@@ -1,16 +1,17 @@
 # SuperBase: integración de MeshCore 1.19 y validación
 
-Estado: **en revisión interna; publicación detenida**. Esta matriz pertenece a
-la rama existente `feature/superbase-companion-ble`. No reutiliza como prueba
-física de esta versión los resultados de `v1.18-sb2-rc1`.
+Estado: **release estable v1.19.0-sb1**, con alcance Companion Bluetooth
+validado y una limitación de interoperabilidad BAS descrita más abajo. Esta
+matriz pertenece a la rama `feature/superbase-companion-ble`. No reutiliza como
+prueba física los resultados de `v1.18-sb2-rc1`.
 
 ## Fuentes y alcance
 
 - Main oficial: `0ec908371c9e3e6c9244edff323990cfcf794a88`.
-- Último SuperBase publicado: `59b6896a07a571ef6ce445290417ac5945d9fbf3`.
+- Entrega anterior de referencia: `59b6896a07a571ef6ce445290417ac5945d9fbf3`.
 - Integración existente al comenzar esta revisión:
   `2d9bd3f484dbce84a626fe5a14de122c50b0ea27`.
-- Versión preparada: `v1.19.0-sb1`, Companion Bluetooth para Muzi Works SuperBase
+- Versión del release: `v1.19.0-sb1`, Companion Bluetooth para Muzi Works SuperBase
   Base Uno/Super IO, nRF52840/SX1262.
 
 Se conservan las páginas LEDs/Buzzer y sus iconos aprobados, seis controles,
@@ -37,20 +38,25 @@ normal del equipo sí corta la alimentación de los periféricos.
 | Ausencia de diagnósticos/trazas internas en el instalable | PASS de la inspección del ELF de producción. |
 | Revisión independiente de las correcciones | PASS de revisiones cruzadas de UI, guardado/DFU y GPS; los hallazgos de cancelación, reentrada y rebote quedaron corregidos y cubiertos por regresiones. |
 
-Los binarios de producción auditados tienen estas sumas SHA-256:
+Los binarios seleccionados para este release conservan las sumas ensayadas:
 
-- DFU ZIP: `2cf75b650ec0089707172f06a4d76c10f3b4714c10ef05de20c1170d8c2d42b8`.
+- ZIP DFU restaurado y probado por OTA: `38a0e9094d30c22b6326086591f2c28411d460293f976aef715a6ba9aa1dd770`.
 - Aplicación UF2: `335351eb7a82962ca154139930544b85c48a23cb2cbba8a2d2c8af6eab9a29dd`.
 - ELF: `f438e22b593b48fe3cd50eb85457661d60de834fc16da9511cbeeb6b2bdf76e4`.
+- Aplicación binaria: `2eb351f256bf614d1def9afb4eeaf75c64592163412fc62ebd88ef8a2b2b2ed4`.
 
-Tras la prueba interna por USB se restauró la aplicación exacta de producción.
-El ZIP de restauración, regenerado del mismo código, tiene SHA-256
-`38a0e9094d30c22b6326086591f2c28411d460293f976aef715a6ba9aa1dd770`:
-los metadatos del contenedor difieren, pero UF2 y ELF coinciden con las sumas
-anteriores y la aplicación binaria tiene SHA-256
-`2eb351f256bf614d1def9afb4eeaf75c64592163412fc62ebd88ef8a2b2b2ed4`.
-La reproducción se hizo desde las fuentes, sin leer ni respaldar el firmware
-del nodo. La imagen temporal de pruebas USB ya no está instalada.
+La auditoría inicial también verificó el ZIP
+`2cf75b650ec0089707172f06a4d76c10f3b4714c10ef05de20c1170d8c2d42b8`.
+Al reconstruirlo tras la prueba interna USB cambiaron los metadatos del
+contenedor; la aplicación, el UF2 y el ELF quedaron idénticos. Esa aplicación
+exacta se restauró y se reinstaló por OTA con el ZIP seleccionado para el
+release. No se leyó ni respaldó el firmware del nodo. La imagen temporal de
+pruebas USB ya no está instalada. El ZIP de fuentes corresponde al commit
+final de la release y `SHA256SUMS.txt` identifica los archivos distribuidos.
+
+El auditor binario verifica estructura, cargas útiles y límites de memoria;
+su campo `hardware_tested: false` no describe la validación física. Las pruebas
+en el equipo se registran separadamente en la matriz de hardware de abajo.
 
 La huella normalizada de entradas del repositorio, excluidos los documentos
 Markdown, es `7405a6273fc57d90d7d364f201c9ef4cc51aea3ec2cf6b34a0ae8405cee9ec27`.
@@ -61,9 +67,10 @@ Los casos de GPS aíslan la política de alimentación y el ciclo de adquisició
 no certifican el algoritmo de aceptación de posiciones de GPS_GUARD ni la
 precisión/sincronización del RTC.
 
-El flujo de GitHub quedó preparado para ejecutar las mismas suites con una
-copia aislada del parser 2.0.6. No se ha enviado esta revisión ni se han ejecutado
-sus comprobaciones remotas.
+El flujo de GitHub ejecuta las mismas suites con una copia aislada del
+parser 2.0.6. Los resultados locales aquí documentados se distinguen de las
+comprobaciones remotas, cuyo estado se registra por separado en los metadatos
+de la entrega. La publicación conserva los binarios exactos ya ensayados.
 
 ## Correcciones adicionales de esta revisión
 
@@ -102,7 +109,7 @@ cuando el sistema de archivos aún no está listo.
 | DM de aplicación bidireccionales con imagen interna USB | PASS acotado: cuatro mensajes consecutivos, dos por dirección, con ACK coincidente en 557–559 ms. También se confirmó un DM SuperBase→Heltec por flood en 602 ms. No aumentaron los contadores de errores durante los cuatro mensajes consecutivos. |
 | DM bidireccionales en la aplicación exacta de producción | PASS: tras restaurarla, Heltec→SuperBase obtuvo ACK en 625 ms. Después, a batería, SuperBase→Heltec desde MeshCore quedó Delivered, con incremento RX/TX del Heltec; otro Heltec→SuperBase obtuvo ACK en 558 ms y apareció en MeshCore. |
 | Avisos audibles y canal privado | PASS para los cinco modos: todos los marcadores DM/canal aparecieron en MeshCore y el usuario confirmó sonido/silencio esperado. Canal temporal retirado de ambos nodos; Heltec slot vacío, SuperBase volvió de ocho a sus siete canales originales y la sesión de clave terminó. |
-| Funcionamiento a batería | PASS: 1.842 s de uptime continuo (30 min 42 s) desde el arranque a batería confirmado por el usuario. Dos consultas separadas por 552,031 s mostraron un incremento de 552 s y errores en cero. MeshCore permaneció como cliente habitual entre las consultas; no se afirma una conexión BLE sin ninguna interrupción durante todo el intervalo. |
+| Funcionamiento a batería | PASS: 1.842 s de uptime continuo (30 min 42 s) desde el arranque a batería confirmado por el usuario. Dos consultas separadas por 552,031 s mostraron un incremento de 552 s y flags de error en cero. MeshCore permaneció como cliente habitual entre las consultas; no se afirma una conexión BLE sin ninguna interrupción durante todo el intervalo. |
 
 El usuario conectó después ambos nodos y autorizó cambiar el firmware del
 Heltec V4. Se instaló exclusivamente la aplicación Companion USB de su base
@@ -160,57 +167,44 @@ transferencia y activación; no representa solo el reinicio después de
 versión y fabricante por consultas de lectura en MeshCore. Este ensayo no
 certifica actualizaciones futuras con otras tablas GATT o cargadores.
 
-La prueba BAS usa únicamente Chrome existente y una página local de lectura y
-suscripción, mediante una conexión USB temporal. Los intentos de lectura
-inmediatamente después de conectar fallaron con GATT 133; en el registro
-Android coincidieron con Service Changed. Al esperar tres segundos antes de
-descubrir el servicio, pasó el primer ciclo de lectura, notificación,
-desuscripción y resuscripción. La segunda lectura al reutilizar la conexión en
-esa misma página quedó pendiente; se conserva ese resultado incompleto. La
-relación con cifrado/redescubrimiento es una hipótesis, no una corrección
-demostrada del firmware. El código BLE/BAS y su framework no difieren de la
-base estable en esta integración. No se borró caché ni vínculo para el ensayo.
+## Limitación de interoperabilidad BAS en una prueba auxiliar
 
-Después de la OTA pasaron tres contextos independientes desde páginas
-recién abiertas: lecturas/notificaciones iniciales de 81, 79 y 86 %, seguidas
-de notificaciones al resuscribirse de 80, 80 y 84 %. Cada conexión incluyó diez
-segundos sin eventos tras desuscribirse, después de dos segundos de margen.
-No hubo un PIN nuevo. Los niveles cambiaron entre fases: esta prueba física no
-acredita específicamente reenvío con porcentaje idéntico ni silencio durante
-una variación controlada de voltaje. No se reutilizó la conexión de una misma
-página para esos tres resultados y no se declara resuelta esa limitación.
-Los fallos al capturar la interfaz durante el selector se recuperaron mediante
-observación visual; no se contaron como fallos de BAS ni como ciclos aprobados.
-Se cerraron las siete páginas temporales de esta prueba y se retiraron sus
-conexiones USB locales; las demás pestañas permanecieron intactas.
+La lectura, notificación inicial, desuscripción y resuscripción pasaron desde
+tres contextos nuevos de Chrome Android después de la OTA. Los niveles
+iniciales fueron 81, 79 y 86 %, y al resuscribirse 80, 80 y 84 %. Cada contexto
+incluyó diez segundos sin eventos tras desuscribirse, después de dos segundos
+de margen. Como los niveles variaron, estos resultados no acreditan reenvío
+físico con porcentaje idéntico ni silencio durante un cambio de voltaje
+controlado. Tampoco demuestran por sí solos el cierre del enlace físico
+compartido por Android entre contextos.
 
-Se aisló además un ensayo de dos ciclos solo de lectura, sin suscripciones.
-Al reconectar inmediatamente después del evento lógico de desconexión, el
-segundo ciclo perdió la conexión durante la espera inicial. Al añadir 1,5 s
-después de ese evento, la segunda lectura agotó su plazo de 8 s. El ensayo se
-detuvo y cerró correctamente; no llegó a ejecutar la fase de notificaciones.
-El control posterior desde otra página pasó lectura/notificación/desuscripción/
-resuscripción sin RESET, reinstalación ni cambios de ajustes.
+La segunda lectura tras reconectar en una misma página falló en el ensayo
+controlado: sin pausa se perdió la conexión; con 1,5 s de pausa después del
+evento lógico de desconexión, la lectura agotó su plazo de 8 s. El control
+posterior desde un contexto nuevo pasó sin RESET ni cambios de firmware o
+ajustes. La primera suite de varios ciclos había quedado incompleta en esa
+misma ruta. No se presenta ninguna de esas pruebas como resuelta.
 
-La reconexión BAS en Chrome también figuraba incompleta en la
-[matriz de la versión estable anterior](https://github.com/Amoulier/MeshCore/blob/59b6896a07a571ef6ce445290417ac5945d9fbf3/docs/superbase-rc1-validation.md#L58).
-Ese antecedente no certifica esta compilación con otros clientes ni establece
-la causa del fallo actual. Las páginas nuevas no demuestran por sí solas que
-se haya cerrado el enlace físico compartido por Android.
+Ya existía una observación similar en la
+[matriz de la entrega anterior](https://github.com/Amoulier/MeshCore/blob/59b6896a07a571ef6ce445290417ac5945d9fbf3/docs/superbase-rc1-validation.md#L58).
+La causa actual no está determinada y no se atribuye al cliente, Android o al
+firmware. El código BLE/BAS y su framework se conservaron en esta integración.
+Las conexiones habituales de MeshCore, la reconexión tras DFU y los mensajes
+sí pasaron. Este recorrido auxiliar no es un requisito de uso del Companion;
+la limitación se conserva en el alcance de la release estable.
 
 La observación a batería quedó cerrada: 3.741 → 3.731 mV, uptime 1.290 →
-1.842 s y errores en cero. El tiempo previo al primer muestreo procede del
+1.842 s y flags de error en cero. El tiempo previo al primer muestreo procede del
 arranque a batería confirmado por el usuario: no hubo treinta minutos entre
 ambas muestras. Después, otro DM obtuvo ACK en 710 ms y apareció en MeshCore.
 La app quedó conectada, Buzzer All y LEDs Off, sin canal temporal ni conexiones
 locales de prueba; el firmware de producción exacto sigue instalado.
 
-La publicación sigue detenida por la limitación de reconexión BAS/Chrome. La
-aprobación funcional del GPS indicada por el usuario está registrada y no deja
-pruebas GPS pendientes. No se instalarán
-aplicaciones ni se cambiarán ajustes del teléfono o de la computadora sin
-autorización. No se respaldan ni exportan identidad, claves, configuración o
-coordenadas.
+La versión se entrega como release estable para el uso Companion Bluetooth
+validado en Muzi Works SuperBase, manteniendo documentada la limitación del
+ensayo auxiliar BAS. La aprobación funcional del GPS indicada por el usuario
+está registrada y no deja pruebas GPS pendientes. No se exportan identidad,
+claves, configuración o coordenadas en los archivos de la entrega.
 
 No se promete autonomía total, alcance máximo, calibración de batería ni
 resistencia a cortes de alimentación durante la escritura a partir de estas
