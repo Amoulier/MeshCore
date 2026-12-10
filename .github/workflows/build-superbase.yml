@@ -20,8 +20,18 @@ jobs:
         run: pip install platformio
       - name: Test upstream protocol and SuperBase preference compatibility
         run: pio test -e native -e native_kiss_modem -e native_superbase
+      - name: Prepare the pinned GPS parser in an isolated test directory
+        run: |
+          mkdir -p .pio/test-libs
+          pio pkg install --global --storage-dir .pio/test-libs --library 'stevemarple/MicroNMEA@2.0.6' --skip-dependencies
       - name: Test production helpers and recovery paths
-        run: python test/superbase/run.py --sanitize
+        run: python test/superbase/run.py --sanitize --micronmea-dir .pio/test-libs/MicroNMEA/src
+      - name: Test Companion UI and physical control policies
+        run: python test/superbase_ui/run.py --sanitize
+      - name: Test checked preference commits and DFU scheduling
+        run: python test/superbase/persistence_loop.py --sanitize
+      - name: Test peripheral power cutoff before low-voltage system-off
+        run: python test/superbase/early_shutdown.py --sanitize
 
   build:
     needs: regressions

@@ -118,7 +118,7 @@ static const uint8_t advert_icon[] = {
 };
 
 #ifdef MUZI_BASE_SUPERIO
-// Google Material Icons 3.0.1 derivatives; see icons/material/README.md.
+// Google Material Icons 3.0.1 derivatives; see material/README.md.
 // SuperBase page icons, 32 x 32 pixels, row-major MSB-first.
 // SH1107 drawXbm delegates to Adafruit drawBitmap (128 bytes per icon).
 static const uint8_t superbase_led_on[] = {

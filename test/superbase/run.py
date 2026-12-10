@@ -15,7 +15,16 @@ canonical = (emoji_data / "OpenMojiData.inc").read_text(encoding="ascii").encode
 assert hashlib.sha256(canonical).hexdigest() == manifest["generated_sha256"], "Emoji data does not match its manifest"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--sanitize", action="store_true", help="Enable AddressSanitizer and UBSan (Linux)")
+parser.add_argument("--micronmea-dir", type=Path,
+                    help="Directory containing the production MicroNMEA 2.0.6 header and source")
 args = parser.parse_args()
+micronmea_dirs = ([args.micronmea_dir] if args.micronmea_dir else
+                 sorted((root / ".pio/libdeps").glob("*/MicroNMEA/src")))
+micronmea = next((path.resolve() for path in micronmea_dirs
+                  if (path / "MicroNMEA.h").is_file() and (path / "MicroNMEA.cpp").is_file()), None)
+if micronmea is None:
+    raise SystemExit("MicroNMEA source not found; pass --micronmea-dir pointing to the existing library src directory")
+assert '#define MICRONMEA_VERSION "2.0.6"' in (micronmea / "MicroNMEA.h").read_text(), "Unexpected MicroNMEA version"
 patchers = runpy.run_path(str(root / "superbase-dfu.py"))
 patch_dfu = patchers["patch_bledfu"]
 patch_bonding = patchers["patch_bonding"]
@@ -79,12 +88,20 @@ gps_initialization = unique_section(
     "void EnvironmentSensorManager::initBasicGPS() {",
     "\n#endif // ENV_INCLUDE_GPS\n\n#if ENV_INCLUDE_GPS || defined(ENV_INCLUDE_BME680_BSEC)")
 gps_production = gps_declaration + "\n" + gps_methods + "\n" + gps_initialization
+environment_source = (root / "src/helpers/sensors/EnvironmentSensorManager.cpp").read_text(encoding="utf-8")
+gps_settings_loop = unique_section(
+    environment_source, "int EnvironmentSensorManager::getNumSettings() const {",
+    "\n#if ENV_INCLUDE_GPS\nvoid EnvironmentSensorManager::initBasicGPS() {")
+gps_settings_loop += unique_section(
+    environment_source, "void EnvironmentSensorManager::loop() {",
+    "\n#endif // ENV_INCLUDE_GPS || ENV_INCLUDE_BME680_BSEC")
 
 with tempfile.TemporaryDirectory(prefix="superbase-tests-") as output:
     common = [compiler, "-std=c++17", "-Wall", "-Wextra", "-Wno-unused-parameter",
               *(["-fsanitize=address,undefined", "-fno-omit-frame-pointer", "-g"] if args.sanitize else []),
               "-DMUZI_BASE_SUPERIO", "-Itest/superbase/mocks", "-Isrc", "-Ivariants/muzi_base"]
     (Path(output) / "gps-production.inc").write_text(gps_production, encoding="utf-8")
+    (Path(output) / "gps-settings-loop.inc").write_text(gps_settings_loop, encoding="utf-8")
     for superio in (True, False):
         executable = Path(output) / ("gps-switch-" + str(superio) + ".exe")
         gps_flags = common if superio else [flag for flag in common if flag != "-DMUZI_BASE_SUPERIO"]
@@ -94,6 +111,15 @@ with tempfile.TemporaryDirectory(prefix="superbase-tests-") as output:
     executable = Path(output) / "nmea-driver.exe"
     subprocess.run([*common, "test/superbase/nmea_driver.cpp", "-o", str(executable)], cwd=root, check=True)
     subprocess.run([str(executable)], check=True)
+    for superio, guard in ((True, False), (True, True), (False, False)):
+        executable = Path(output) / ("gps-provider-" + str(superio) + "-" + str(guard) + ".exe")
+        provider_flags = [flag for flag in common if flag != "-Itest/superbase/mocks" and
+                          (superio or flag != "-DMUZI_BASE_SUPERIO")]
+        subprocess.run([provider_flags[0], "-Itest/superbase/gps_mocks", *provider_flags[1:], "-I" + str(micronmea),
+                        "-I" + output, *(["-DGPS_GUARD"] if guard else []),
+                        "test/superbase/gps_provider.cpp", "src/helpers/CommonGpsPrefs.cpp",
+                        str(micronmea / "MicroNMEA.cpp"), "-o", str(executable)], cwd=root, check=True)
+        subprocess.run([str(executable)], check=True)
     (Path(output) / "patched-bonding.inc").write_text(patched_bonding)
     executable = Path(output) / "bonding-storage.exe"
     subprocess.run([*common, "-Itest/superbase/bonding_mocks", "-I" + output,

@@ -1,7 +1,7 @@
 #ifdef MUZI_BASE_SUPERIO
 #include "SuperbaseDFU.h"
 
-volatile SuperbaseDfuState superbase_dfu_state = SuperbaseDfuState::Running;
+std::atomic<SuperbaseDfuState> superbase_dfu_state{SuperbaseDfuState::Running};
 uint16_t superbase_dfu_control_handle = 0;
 uint16_t superbase_gatt_last_handle = 0;
 uint32_t superbase_service_changed_status = UINT32_MAX;

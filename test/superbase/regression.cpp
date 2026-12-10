@@ -48,9 +48,11 @@ class TestRadio : public RadioLibWrapper {
 public:
   int recoveries = 0;
   bool recovery_ok = false;
+  bool crc_present = true;
   TestRadio(PhysicalLayer& radio, mesh::MainBoard& board) : RadioLibWrapper(radio, board) {}
   bool recoverReceive() override { recoveries++; return recovery_ok; }
   bool isReceivingPacket() override { return false; }
+  bool lastRxHadCRC() override { return crc_present; }
   void setParams(float, float, uint8_t, uint8_t) override {}
   float getCurrentRSSI() override { return -100; }
 };
@@ -220,9 +222,38 @@ void radioTests() {
   int received = chip.receive_calls;
   radio.recvRaw(data, 8); radio.resetAGC();
   assert(chip.receive_calls == received && chip.sleep_calls == 0);
-  chip.irq(); assert(radio.isSendComplete()); radio.onSendFinished();
+  // A pending TxDone interrupt must not let an RX/CAD/AGC operation interrupt
+  // the transmission before the dispatcher consumes completion.
+  chip.irq();
+  radio.setCADEnabled(true);
+  assert(radio.isChannelActive());
+  assert(!radio.startSendRaw(data, 1));
+  assert(radio.recvRaw(data, 8) == 0);
+  radio.resetAGC();
+  assert(chip.receive_calls == received && chip.sleep_calls == 0);
+  assert(chip.scan_calls == 0 && chip.transmit_calls == 1 && chip.read_calls == 0);
+  assert(radio.isSendComplete()); radio.onSendFinished();
   radio.recvRaw(data, 8);
   assert(chip.receive_calls == received + 1 && board.before == 1 && board.after == 1);
+
+  // Upstream's CRC requirement must coexist with the SuperBase receive
+  // recovery path. A packet without CRC must not be counted as received.
+  assert(radio.getPacketsRecv() == 0 && radio.getPacketsRecvErrors() == 0);
+  chip.packet_length = 4;
+  radio.crc_present = false;
+  chip.irq();
+  assert(radio.recvRaw(data, 8) == 0);
+  assert(radio.getPacketsRecv() == 0 && radio.getPacketsRecvErrors() == 1);
+  assert(radio.isInRecvMode());
+  radio.crc_present = true;
+  chip.irq();
+  assert(radio.recvRaw(data, 8) == 4);
+  assert(radio.getPacketsRecv() == 1 && radio.getPacketsRecvErrors() == 1);
+  chip.read_result = -1;
+  chip.irq();
+  assert(radio.recvRaw(data, 8) == 0);
+  assert(radio.getPacketsRecv() == 1 && radio.getPacketsRecvErrors() == 2);
+  assert(radio.isInRecvMode());
 }
 
 void soundTests() {

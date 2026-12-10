@@ -9,6 +9,12 @@ por el interruptor físico. Adapta esas funciones a la interfaz compartida y
 al nuevo controlador GPS oficial, incluidos sus pines UART y la recuperación
 de las sentencias NMEA tras encender el receptor.
 
+**Esta actualización está en revisión interna y no está publicada.** Su estado
+actual se registra en la [matriz de validación de 1.19](docs/superbase-v1.19-validation.md).
+La publicación requiere completar las pruebas de software y hardware de este
+firmware. El GPS sigue bajo control exclusivo del interruptor físico; su página
+y las órdenes de software no cambian su estado.
+
 Las comprobaciones físicas descritas más abajo corresponden exclusivamente
 a la entrega anterior **v1.18-sb2-rc1**. No validan esta nueva compilación.
 Las pruebas y los paquetes de esta rama se verifican mediante
@@ -18,10 +24,11 @@ release automáticamente.
 ## Entrega anterior: v1.18-sb2-rc1
 
 
-Candidata **v1.18-sb2-rc1** para **Muzi Works SuperBase con Base Uno
+Entrega publicada **v1.18-sb2-rc1** para **Muzi Works SuperBase con Base Uno
 (nRF52840 + SX1262) y Super IO**, conectada al móvil mediante MeshCore Bluetooth.
-**Candidata RC1 con validación funcional completada; no se presenta como una
-versión estable general.** La sesión de 30 minutos a batería pasó, junto con
+Se promovió a release normal conservando la etiqueta y los mismos archivos.
+Las menciones históricas a candidata describen su clasificación inicial.
+La sesión de 30 minutos a batería pasó, junto con
 OTA, BAS nativo y los modos selectivos del buzzer descritos abajo.
 
 El perfil `muzi_base_uno_superIO_companion_radio_ble` es el nombre interno de

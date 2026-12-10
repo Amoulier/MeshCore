@@ -21,6 +21,12 @@ void MuziBaseBoard::initiateShutdown(uint8_t reason) {
     configureVoltageWake(power_config.lpcomp_ain_channel, power_config.lpcomp_refsel);
   }
 
+  // Boot protection runs before filesystem initialization; cut the outputs
+  // directly without the normal shutdown path's flash flush.
+  noTone(BUZZER_PIN);
+  digitalWrite(BUZZER_PIN, LOW);
+  digitalWrite(SCREEN_12V_ENABLE, LOW);
+  digitalWrite(PIN_GPS_EN, LOW);
   enterSystemOff(reason);
 }
 #endif // NRF52_POWER_MANAGEMENT

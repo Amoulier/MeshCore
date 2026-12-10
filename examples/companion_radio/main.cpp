@@ -346,11 +346,46 @@ void setup() {
   board.onBootComplete();
 }
 
+#ifdef MUZI_BASE_SUPERIO
+// Both normal and display-busy loops must stop producing work before the
+// bootloader handoff. A timed-out BLE request must not be made Ready afterwards.
+static bool serviceSuperbaseDfu() {
+  if (superbase_dfu_state == SuperbaseDfuState::Running) return false;
+  if (superbase_dfu_state == SuperbaseDfuState::Requested) {
+    bool saved = the_mesh.prepareForShutdown();
+    if (saved) flash_nrf5x_flush();
+    SuperbaseDfuState expected = SuperbaseDfuState::Requested;
+    superbase_dfu_state.compare_exchange_strong(expected,
+      saved ? SuperbaseDfuState::Ready : SuperbaseDfuState::Rejected);
+  }
+  SuperbaseBondedDFU::loop();
+  return true;
+}
+#endif
+
 // Work that must keep running even while the UI is blocked (e.g. by an e-ink refresh).
-// Called from loop() and from the display busy hook, so both always run the same set.
-static void loopCore() {
+// Return false once DFU takes ownership, including requests received mid-iteration.
+static bool loopCore() {
+#if defined(DISPLAY_CLASS) && defined(EINK_REFRESH_LOOP)
+  static bool active = false;
+  if (active) return false;
+  active = true;
+  struct LoopGuard {
+    bool& active;
+    ~LoopGuard() { active = false; }
+  } guard{active};
+#endif
+#ifdef MUZI_BASE_SUPERIO
+  if (serviceSuperbaseDfu()) return false;
+#endif
   the_mesh.loop();
+#ifdef MUZI_BASE_SUPERIO
+  if (serviceSuperbaseDfu()) return false;
+#endif
   interface_manager.loop();
+#ifdef MUZI_BASE_SUPERIO
+  if (serviceSuperbaseDfu()) return false;
+#endif
 #if defined(MUZI_BASE_SUPERIO) && defined(BLE_PIN_CODE)
   static uint32_t battery_sample_at = 0;
   static bool battery_sampled = false;
@@ -361,6 +396,10 @@ static void loopCore() {
   }
 #endif
   sensors.loop();
+#ifdef MUZI_BASE_SUPERIO
+  if (serviceSuperbaseDfu()) return false;
+#endif
+  return true;
 }
 
 #if defined(DISPLAY_CLASS) && defined(EINK_REFRESH_LOOP)
@@ -376,21 +415,12 @@ static void loopDuringDisplayRefresh() {
 #endif
 
 void loop() {
-#ifdef MUZI_BASE_SUPERIO
-  if (superbase_dfu_state != SuperbaseDfuState::Running) {
-    if (superbase_dfu_state == SuperbaseDfuState::Requested) {
-      bool saved = the_mesh.prepareForShutdown();
-      if (saved) flash_nrf5x_flush();
-      if (superbase_dfu_state == SuperbaseDfuState::Requested)
-        superbase_dfu_state = saved ? SuperbaseDfuState::Ready : SuperbaseDfuState::Rejected;
-    }
-    SuperbaseBondedDFU::loop();
-    return;
-  }
-#endif
-  loopCore();
+  if (!loopCore()) return;
 #ifdef DISPLAY_CLASS
   ui_task.loop();
+#endif
+#ifdef MUZI_BASE_SUPERIO
+  if (serviceSuperbaseDfu()) return;
 #endif
   rtc_clock.tick();
   board.loop();

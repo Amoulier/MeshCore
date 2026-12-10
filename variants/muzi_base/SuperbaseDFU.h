@@ -1,10 +1,12 @@
 #pragma once
 
 #include <bluefruit.h>
+#include <atomic>
 
 // The BLE task waits for the application loop to finish its storage operations.
 enum class SuperbaseDfuState : uint8_t { Running, Requested, Ready, Rejected };
-extern volatile SuperbaseDfuState superbase_dfu_state;
+static_assert(ATOMIC_CHAR_LOCK_FREE == 2, "SuperBase DFU requires lock-free byte atomics");
+extern std::atomic<SuperbaseDfuState> superbase_dfu_state;
 extern uint16_t superbase_dfu_control_handle;
 extern uint16_t superbase_gatt_last_handle;
 extern uint32_t superbase_service_changed_status;

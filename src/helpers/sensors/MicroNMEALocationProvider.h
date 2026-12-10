@@ -187,16 +187,71 @@ class MicroNMEALocationProvider : public LocationProvider {
 #endif
     }
 
+#ifdef MUZI_BASE_SUPERIO
+    void applySwitchState(bool enabled) {
+        _gpsOn = enabled;
+        if (enabled) {
+            if (!_driver->isActive()) {
+                beginAcquisition();
+                _driver->reset();
+            }
+        } else {
+            stopAcquisition();
+        }
+    }
+#endif
+
 public:
     MicroNMEALocationProvider(NmeaGpsDriver& driver, mesh::RTCClock* clock = nullptr)
         : nmea(_nmeaBuffer, NMEA_BUFFER_LEN), _clock(clock), _driver(&driver) {}
 
+#ifdef MUZI_BASE_SUPERIO
+    bool isGpsSwitchControlled() const override { return true; }
+
+    bool autoDetect() override {
+        // This receiver is built in: never probe it by overriding Mode 1.
+        setGpsOn(false);
+        return true;
+    }
+
+    void setGpsOn(bool) override {
+        applySwitchState(_driver->isHardwareEnabled());
+    }
+
+    LastFix getLastFix() const override {
+        return _driver->isActive() ? _lastFix : LastFix{};
+    }
+
+    bool hasValidFix() override {
+        return _driver->isActive() && _lastFix.valid;
+    }
+#endif
+
     void begin() override {
+#ifdef MUZI_BASE_SUPERIO
+        setGpsOn(true);
+#else
+        beginAcquisition();
+#endif
+    }
+
+    void stop() override {
+#ifdef MUZI_BASE_SUPERIO
+        setGpsOn(false);
+#else
+        stopAcquisition();
+#endif
+    }
+
+private:
+    void beginAcquisition() {
 #ifdef MUZI_BASE_SUPERIO
       if (_driver->isActive()) return;
       nmea.clear();
+      nmea.setBuffer(_nmeaBuffer, NMEA_BUFFER_LEN); // discard a partial sentence too
       time_valid = 0;
       _lastFix = {};
+      _gsa_fix_mode = 0;
       drain();
 #endif
       _begin_calls++;
@@ -218,15 +273,14 @@ public:
       }
     }
 
-    void reset() override {
-        _driver->reset();
-    }
-
-    void stop() override {
+    void stopAcquisition() {
 #ifdef MUZI_BASE_SUPERIO
       nmea.clear();
+      nmea.setBuffer(_nmeaBuffer, NMEA_BUFFER_LEN);
       time_valid = 0;
       _lastFix = {};
+      _gsa_fix_mode = 0;
+      drain();
 #endif
       _stop_calls++;
       _onceDeadline = 0;
@@ -234,6 +288,11 @@ public:
       _driver->stop();
       nmea.clear();
       time_valid = 0;
+    }
+
+public:
+    void reset() override {
+        _driver->reset();
     }
 
     bool isActive() override {
@@ -253,6 +312,10 @@ public:
     }
 
     void setGpsPeriod(uint32_t seconds) override {
+#ifdef MUZI_BASE_SUPERIO
+        // Mode 2 is continuous; acquisition timers cannot power the GPS down.
+        seconds = 0;
+#endif
         _gpsPeriodSeconds = seconds;
         _nextAcquisition = millis();
         _acquiringPeriodically = false;
@@ -275,6 +338,9 @@ public:
     }
 
     bool startOnce() override {
+#ifdef MUZI_BASE_SUPERIO
+        return false;
+#endif
         if (_gpsOn) { // already on, acquire now
             _nextAcquisition = millis();
             return true;
@@ -294,7 +360,9 @@ public:
     // (not with GPS_GUARD: an unverified position is never reported).
 #ifdef GPS_GUARD
     GpsGuard* getGuard() override { return &_guard; }
+#ifndef MUZI_BASE_SUPERIO
     bool hasValidFix() override { return _lastFix.valid; }
+#endif
     long getLatitude() override { return _lastFix.latitude; }
     long getLongitude() override { return _lastFix.longitude; }
     long getAltitude() override { return _lastFix.altitude; }
@@ -329,9 +397,17 @@ public:
         return true;
     }
     long satellitesCount() override {
+#ifdef MUZI_BASE_SUPERIO
+        if (!_driver->isActive()) return 0;
+#endif
         return _lastFix.valid ? _lastFix.satellites : nmea.getNumSatellites();
     }
-    bool isValid() override { return nmea.isValid(); }
+    bool isValid() override {
+#ifdef MUZI_BASE_SUPERIO
+        if (!_driver->isActive()) return false;
+#endif
+        return nmea.isValid();
+    }
 
     long getTimestamp() override {
         if (!nmea.isValid()) return _lastFix.timestamp;
@@ -366,6 +442,14 @@ public:
     }
 
     void loop() override {
+#ifdef MUZI_BASE_SUPERIO
+        const bool switchOn = _driver->isHardwareEnabled();
+        if (_gpsOn != switchOn || _driver->isStarted() != switchOn) applySwitchState(switchOn);
+        if (!_gpsOn) {
+            drain();
+            return;
+        }
+#endif
         if (_driver->pollGpsSwitch()) _gpsOn = true;
 
         if (_onceDeadline != 0) {

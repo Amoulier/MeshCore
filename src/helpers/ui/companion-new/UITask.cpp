@@ -967,7 +967,8 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
     _node_prefs->superbase_buzzer_mode = superbase::Silent;
   if (_node_prefs->superbase_buzzer_mode >= superbase::ModeCount)
     _node_prefs->superbase_buzzer_mode = superbase::Silent;
-  buzzer.quiet(_node_prefs->superbase_buzzer_mode == superbase::Silent);
+  _node_prefs->buzzer_quiet = _node_prefs->superbase_buzzer_mode == superbase::Silent;
+  buzzer.quiet(_node_prefs->buzzer_quiet);
   if (superbase::allowSound(_node_prefs->superbase_buzzer_mode, false))
 #endif
     buzzer.startup();
@@ -978,7 +979,6 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
 #endif
 
   ui_started_at = millis();
-  _auto_off = millis() + AUTO_OFF_MILLIS;
   _alert_expiry = 0;
 
   splash = new SplashScreen(this, ver, build_date);
@@ -1045,7 +1045,7 @@ void UITask::onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t t
     }
     if (_display->isOn()) {
       _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;  // extend the auto-off timer
-      _next_refresh = 100;  // trigger refresh
+      _next_refresh = 0;  // trigger refresh
       if (_node_prefs->ui_backlight_on_msgs) {
         _backlight_off = millis() + _node_prefs->ui_backlight_delay * 1000;
       }
@@ -1078,7 +1078,7 @@ void UITask::onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails& channel_det
     }
     if (_display->isOn()) {
     _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;  // extend the auto-off timer
-    _next_refresh = 100;  // trigger refresh
+    _next_refresh = 0;  // trigger refresh
     }
   }
 
@@ -1116,8 +1116,8 @@ void UITask::onControlDataRecv(const mesh::Packet* packet) {
 
 void UITask::userLedHandler() {
 #ifdef PIN_STATUS_LED
-  int cur_time = millis();
-  if (cur_time > next_led_change) {
+  uint32_t cur_time = millis();
+  if (int32_t(cur_time - next_led_change) >= 0) {
     if (led_state == 0) {
       led_state = 1;
       if (_msgcount > 0) {
@@ -1141,7 +1141,7 @@ void UITask::userLedHandler() {
 
 void UITask::setCurrScreen(UIScreen* c) {
   curr = c;
-  _next_refresh = 100;
+  _next_refresh = 0;
 }
 
 /*
@@ -1355,12 +1355,15 @@ void UITask::loop() {
   if (c != 0 && curr) {
     curr->handleInput(c);
     _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;   // extend auto-off timer
-    _next_refresh = 100;  // trigger refresh
+    _next_refresh = 0;  // trigger refresh
   }
 
   userLedHandler();
 
 #ifdef PIN_BUZZER
+#ifdef MUZI_BASE_SUPERIO
+  _node_prefs->buzzer_quiet = _node_prefs->superbase_buzzer_mode == superbase::Silent;
+#endif
   if (buzzer.isQuiet() != (bool)_node_prefs->buzzer_quiet) buzzer.quiet(_node_prefs->buzzer_quiet);
   if (buzzer.isPlaying())  buzzer.loop();
 #endif

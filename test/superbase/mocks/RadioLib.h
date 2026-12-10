@@ -7,6 +7,7 @@
 class PhysicalLayer {
 public:
   int receive_calls = 0, receive_result = 0, sleep_calls = 0, scan_calls = 0;
+  int packet_length = 0, read_result = 0, read_calls = 0, transmit_calls = 0;
   void (*irq)() = nullptr;
   void setPacketReceivedAction(void (*fn)()) { irq = fn; }
   int setPreambleLength(int) { return 0; }
@@ -22,10 +23,10 @@ public:
     receive_calls++;
     return receive_result;
   }
-  int getPacketLength() { return 0; }
-  int readData(uint8_t *, int) { return 0; }
+  int getPacketLength() { return packet_length; }
+  int readData(uint8_t *, int) { read_calls++; return read_result; }
   uint32_t getTimeOnAir(int) { return 30000; }
-  int startTransmit(uint8_t *, int) { return 0; }
+  int startTransmit(uint8_t *, int) { transmit_calls++; return 0; }
   int finishTransmit() { return 0; }
   int scanChannel() {
     scan_calls++;

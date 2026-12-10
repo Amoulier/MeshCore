@@ -2138,10 +2138,7 @@ bool MyMesh::handleCommand(const char* command, uint32_t sender_timestamp, char*
     if (strcmp(&command[11], "on") == 0 || strcmp(&command[11], "off") == 0) {
       _prefs.buzzer_quiet = strcmp(&command[11], "off") == 0;
 #ifdef MUZI_BASE_SUPERIO
-      if (_prefs.buzzer_quiet)
-        _prefs.superbase_buzzer_mode = superbase::Silent;
-      else if (_prefs.superbase_buzzer_mode == superbase::Silent)
-        _prefs.superbase_buzzer_mode = superbase::All;
+      _prefs.superbase_buzzer_mode = _prefs.buzzer_quiet ? superbase::Silent : superbase::All;
 #endif
       savePrefs();
       strcpy(reply, "OK");

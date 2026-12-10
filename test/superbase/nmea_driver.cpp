@@ -46,8 +46,12 @@ int main() {
   driver.sendNmeaSentence("$PCAS03,1,0,0,0,1,0,0,0,0,0,,,0,0");
   assert(serial.output == "$PCAS03,1,0,0,0,1,0,0,0,0,0,,,0,0*02\r\n");
   driver.stop();
+  assert(driver.isActive() && mock_pins[33] == HIGH);
+  mock_pins[PIN_GPS_SWITCH] = LOW;
+  driver.stop();
   assert(!driver.isActive() && mock_pins[33] == LOW);
   assert(!driver.pollGpsSwitch() && !driver.isActive());
+  mock_pins[PIN_GPS_SWITCH] = HIGH;
   driver.begin();
   assert(serial.starts == 2 && driver.isActive());
   std::cout << "PASS: production NMEA power, UART, switch ownership and sentence checksum\n";

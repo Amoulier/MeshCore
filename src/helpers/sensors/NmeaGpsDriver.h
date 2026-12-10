@@ -271,6 +271,8 @@ public:
         return _started && isHardwareEnabled();
     }
 
+    bool isStarted() const { return _started; }
+
     bool hasHardwareEnableState() const override {
         return _hardwareEnablePin != -1;
     }

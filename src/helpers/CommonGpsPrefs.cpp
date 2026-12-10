@@ -6,7 +6,7 @@
 
 bool CommonGpsPrefs::setGpsEnabled(SensorManager& sensors, bool enabled) {
   LocationProvider* location = sensors.getLocationProvider();
-  if (location == nullptr) return false;
+  if (location == nullptr || location->isGpsSwitchControlled()) return false;
   location->setGpsOn(enabled);
   setGpsEnabled(enabled);
   return true;
@@ -14,7 +14,7 @@ bool CommonGpsPrefs::setGpsEnabled(SensorManager& sensors, bool enabled) {
 
 bool CommonGpsPrefs::setGpsPeriod(SensorManager& sensors, uint32_t seconds) {
   LocationProvider* location = sensors.getLocationProvider();
-  if (location == nullptr) return false;
+  if (location == nullptr || location->isGpsSwitchControlled()) return false;
   location->setGpsPeriod(seconds);
   setGpsPeriod(seconds);
   return true;
@@ -46,6 +46,12 @@ bool CommonGpsPrefs::apply(SensorManager& sensors) const {
   LocationProvider* location = sensors.getLocationProvider();
   if (location == nullptr) return false;
   applyGuardReference(sensors);
+  if (location->isGpsSwitchControlled()) {
+    // Ignore legacy software Off/periodic preferences on physical-only boards.
+    location->setGpsPeriod(0);
+    location->setGpsOn(location->isHardwareEnabled());
+    return true;
+  }
   uint32_t first_fix;
   if (getFirstFixTimeout(first_fix)) location->setFirstFixTimeout(first_fix);
   location->setGpsPeriod(getGpsPeriod());
@@ -79,10 +85,19 @@ static bool parseDuration(const char* text, uint32_t& seconds) {
 }
 
 bool CommonGpsPrefs::handleCommand(const char* command, SensorManager& sensors, char* reply) {
+  LocationProvider* controlled = sensors.getLocationProvider();
+  if (controlled != nullptr && controlled->isGpsSwitchControlled() &&
+      (strncmp(command, "gps on", 6) == 0 || strncmp(command, "gps off", 7) == 0 ||
+       strncmp(command, "gps once", 8) == 0 || strncmp(command, "gps period ", 11) == 0)) {
+    strcpy(reply, "Error, use the physical GPS switch");
+    return true;
+  }
   if (strcmp(command, "gps") == 0) {
     LocationProvider* location = sensors.getLocationProvider();
     char mode[32];
-    if (getGpsPeriod() == 0) {
+    if (controlled != nullptr && controlled->isGpsSwitchControlled()) {
+      strcpy(mode, "physical switch");
+    } else if (getGpsPeriod() == 0) {
       strcpy(mode, "continuous");
     } else {
       snprintf(mode, sizeof(mode), "periodic (%lus)",
@@ -188,7 +203,9 @@ bool CommonGpsPrefs::handleCommand(const char* command, SensorManager& sensors, 
     return true;
   }
   if (strcmp(command, "gps period") == 0) {
-    if (getGpsPeriod() == 0) {
+    if (controlled != nullptr && controlled->isGpsSwitchControlled()) {
+      strcpy(reply, "> 0 (physical switch)");
+    } else if (getGpsPeriod() == 0) {
       strcpy(reply, "> 0 (continuous)");
     } else {
       sprintf(reply, "> %lu", (unsigned long)getGpsPeriod());

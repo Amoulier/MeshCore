@@ -2,6 +2,43 @@
 #include "DataStore.h"
 #ifdef MUZI_BASE_SUPERIO
 #include <helpers/ui/SuperbaseSupport.h>
+
+namespace {
+// ConfigSerializer only checks the closing braces. Latch any earlier short
+// write as well, so a later successful write cannot commit an incomplete file.
+class CheckedPreferenceStream : public Stream {
+  Stream& _output;
+  bool _complete = true;
+public:
+  explicit CheckedPreferenceStream(Stream& output) : _output(output) { }
+  int available() override { return 0; }
+  int read() override { return -1; }
+  int peek() override { return -1; }
+  void flush() override { _output.flush(); }
+  size_t write(uint8_t value) override {
+    size_t written = _output.write(value);
+    if (written != 1) _complete = false;
+    return written;
+  }
+  size_t write(const uint8_t* bytes, size_t length) override {
+    size_t written = _output.write(bytes, length);
+    if (written != length) _complete = false;
+    return written;
+  }
+  bool complete() const { return _complete; }
+};
+
+class CheckedPreferenceSave {
+  NodePrefs& _prefs;
+public:
+  explicit CheckedPreferenceSave(NodePrefs& prefs) : _prefs(prefs) { }
+  bool saveSerial(Stream& output) {
+    CheckedPreferenceStream checked(output);
+    bool serialized = _prefs.saveSerial(checked);
+    return serialized && checked.complete();
+  }
+};
+}
 #endif
 
 #if defined(EXTRAFS) || defined(QSPIFLASH)
@@ -251,7 +288,8 @@ void DataStore::loadPrefsInt(const char *filename, NodePrefs& _prefs) {
 
 bool DataStore::savePrefs(NodePrefs& _prefs) {
 #ifdef MUZI_BASE_SUPERIO
-  return superbase::savePreferences(*_fs, _prefs, FILE_O_WRITE);
+  CheckedPreferenceSave checked(_prefs);
+  return superbase::savePreferences(*_fs, checked, FILE_O_WRITE);
 #else
   File file = openWrite(_fs, "/prefs.json");
   if (file) {

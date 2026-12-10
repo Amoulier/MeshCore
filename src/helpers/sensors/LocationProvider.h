@@ -91,6 +91,8 @@ public:
     }
     virtual bool hasHardwareEnableState() const { return false; }
     virtual bool isHardwareEnabled() const { return true; }
+    // Some boards expose a mode switch as the sole GPS power control.
+    virtual bool isGpsSwitchControlled() const { return false; }
     virtual bool isGpsOn() const { return _gpsOn; }
     virtual uint32_t getAcquisitionAge() const { return 0; }
     virtual bool startOnce() { return false; }

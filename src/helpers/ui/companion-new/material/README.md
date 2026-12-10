@@ -20,5 +20,5 @@ compositing the white diagonal. These are the exact bitmaps in preview option B.
 
 Rasterizer used for this derivation: Sharp 0.35.5. SVG files are preserved here;
 ordinary firmware builds use the committed arrays and need no rasterizer.
-Only the four SuperBase LED/buzzer arrays in ../../icons.h change. The original
+Only the four SuperBase LED/buzzer arrays in [../icons.h](../icons.h) change. The original
 Bluetooth bitmaps, control handling and sound/LED policies remain unchanged.
